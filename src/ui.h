@@ -177,7 +177,7 @@ static Widget P_IO[] = {
   {4,  112, 154, 50, K_BTN, 2, false, []() -> String { return String(S.pots ? "POTENCIOM.: ON" : "POTENCIOM.: OFF"); },
       []{ return (uint16_t)(S.pots ? C_ON : C_BTN); }, []{ S.pots = !S.pots; applyChanges(false, true); }},
   {162, 112, 154, 50, K_VAL, 1, false, []() -> String {
-      return String(S.pots ? "RPM, TPS e MAP pelos botoes" : "Valores pela tela / web"); }, []{ return (uint16_t)C_DIM; }, nullptr},
+      return String(S.pots ? "Controle fisico ativo" : "Valores pela tela / web"); }, []{ return (uint16_t)C_DIM; }, nullptr},
   {4,  172, 312, 26, K_VAL, 2, false, []() -> String {
       return "POT  RPM " + fmt(potRpm(), 0) + "   TPS " + fmt(potTps(), 1) + " %   MAP " + fmt(potMap(), 0) + " kPa"; }, cBg, nullptr},
 #endif
