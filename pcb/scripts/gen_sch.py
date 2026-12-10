@@ -33,7 +33,28 @@ def esp_symbol_text():
   (symbol "ESP32_DevKit_V1_30pin_1_1" {" ".join(pins)})
 )'''
 
-lib_text = "(kicad_symbol_lib (version 20220914) (generator ecu_sim_gen)\n" + esp_symbol_text() + "\n)\n"
+def l9637_symbol_text():
+    E = "(effects (font (size 1.27 1.27)))"
+    def pin(t, x, y, a, name, num):
+        return f'(pin {t} line (at {x} {y} {a}) (length 2.54) (name "{name}" {E}) (number "{num}" {E}))'
+    pins = [
+        pin("input", -10.16, 2.54, 0, "TX", 4), pin("output", -10.16, 0, 0, "RX", 1),
+        pin("input", -10.16, -2.54, 0, "LI", 8), pin("output", -10.16, -5.08, 0, "LO", 2),
+        pin("bidirectional", 10.16, 0, 180, "K", 6),
+        pin("power_in", -5.08, 10.16, 270, "VCC", 3), pin("power_in", 5.08, 10.16, 270, "VS", 7),
+        pin("power_in", 0, -10.16, 90, "GND", 5),
+    ]
+    return f'''(symbol "L9637D" (pin_names (offset 1.016)) (in_bom yes) (on_board yes)
+  (property "Reference" "U" (at -7.62 8.89 0) (effects (font (size 1.27 1.27))))
+  (property "Value" "L9637D" (at 5.08 -8.89 0) (effects (font (size 1.27 1.27))))
+  (property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm" (at 0 -12.7 0) (effects (font (size 1.27 1.27)) hide))
+  (property "Datasheet" "https://www.st.com/resource/en/datasheet/l9637.pdf" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
+  (property "ki_description" "Transceptor ISO 9141 (linha K + comparador linha L), SOIC-8" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
+  (symbol "L9637D_0_1" (rectangle (start -7.62 7.62) (end 7.62 -7.62) (stroke (width 0.254) (type default)) (fill (type background))))
+  (symbol "L9637D_1_1" {" ".join(pins)})
+)'''
+
+lib_text = "(kicad_symbol_lib (version 20220914) (generator ecu_sim_gen)\n" + esp_symbol_text() + "\n" + l9637_symbol_text() + "\n)\n"
 open(os.path.join(OUT, "lib", "ecu_sim.kicad_sym"), "w").write(lib_text)
 
 # ---------- carregar símbolos ----------
@@ -212,6 +233,7 @@ notes = [
     "Todas as ligações são feitas por rótulos (labels): pinos com o mesmo nome estão conectados.",
     "JP1/JP2: jumper 1-2 = pull-up 5 V, 2-3 = pull-up 12 V, sem jumper = sem pull-up (ECU com pull-up interno).",
     "JP3: fechado = terminação CAN de 120 ohms ligada (use quando só a ECU tiver terminação).",
+    "JP4: fechado = pull-up de 510 ohms da linha K para 12 V (o scanner normalmente fornece este pull-up).",
 ]
 for i, t in enumerate(notes):
     items.append(f'(text {q(t)} (at 228.6 {fmt(73.66 + 5.08*i)} 0) (effects (font (size 1.5 1.5)) (justify left bottom)) (uuid {U()}))')
@@ -223,9 +245,9 @@ sch = f'''(kicad_sch (version 20230121) (generator eeschema)
   (title_block
     (title "Simulador de ECU com ESP32 - placa principal")
     (date "2026-12-10")
-    (rev "1.0")
-    (comment 1 "ESP32 DevKit V1 + tela ILI9341/XPT2046 + CAN SN65HVD230 + LM324")
-    (comment 2 "Licença sugerida: CERN-OHL-S v2")
+    (rev "1.1")
+    (comment 1 "ESP32 DevKit V1 + tela ILI9341/XPT2046 + CAN SN65HVD230 + linha K L9637D + LM324")
+    (comment 2 "Licença: CERN-OHL-P v2")
   )
   (lib_symbols
 {libsyms}

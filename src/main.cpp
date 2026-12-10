@@ -2,6 +2,7 @@
 //  Simulador de sinais para teste de ECU - ESP32 + tela touch (+ web)
 //  - Roda fonica (CKP) 60-2 / 36-1 + sensor de fase (CMP)
 //  - TPS, MAP, temperatura (CLT) e sonda lambda (O2)
+//  - Scanner OBD-II por CAN ou linha K (ISO 9141-2 / KWP2000)
 // =====================================================================
 #include <Arduino.h>
 #include <WiFi.h>
@@ -213,7 +214,7 @@ static void applyChanges(bool rebuild, bool rpmChange) {
   updateAnalog();
 }
 
-#include "can_obd.h"
+#include "obd.h"
 #include "ui.h"
 
 // ------------------------- Servidor web -------------------------------
@@ -250,13 +251,34 @@ static String stateJson() {
   j += ",\"rClt\":";      j += String(cltOhms(), 0);
   j += ",\"vO2\":";       j += String(o2Volts(), 3);
   j += ",\"cycles\":";    j += revCount;
+#if ENABLE_OBD
+  uint32_t ctx, crx, cto;
+  obdCounters(ctx, crx, cto);
+  j += ",\"obd\":{\"on\":"; j += obdOn ? "true" : "false";
+  j += ",\"bus\":\"";    j += obdBusName(); j += "\"";
+  j += ",\"buses\":[";
 #if ENABLE_CAN
-  j += ",\"can\":{\"on\":"; j += canOn ? "true" : "false";
+  j += "\"CAN\"";
+#endif
+#if ENABLE_CAN && ENABLE_KLINE
+  j += ",";
+#endif
+#if ENABLE_KLINE
+  j += "\"K\"";
+#endif
+  j += "]";
+#if ENABLE_CAN
   j += ",\"kbps\":";      j += canKbps;
-  j += ",\"link\":";      j += canLinkOk() ? "true" : "false";
-  j += ",\"tx\":";        j += canTx;
-  j += ",\"rx\":";        j += canRx;
-  j += ",\"timeouts\":";  j += canTimeouts;
+#endif
+#if ENABLE_KLINE
+  j += ",\"kproto\":";    j += kProtoSel;
+  j += ",\"kprotoName\":\""; j += kProtoText(); j += "\"";
+#endif
+  j += ",\"status\":\""; j += obdStatus(); j += "\"";
+  j += ",\"link\":";      j += obdLinkOk() ? "true" : "false";
+  j += ",\"tx\":";        j += ctx;
+  j += ",\"rx\":";        j += crx;
+  j += ",\"timeouts\":";  j += cto;
   j += ",\"pids\":{";
   for (int i = 0; i < NUM_OBD; i++) {
     if (i) j += ",";
@@ -293,9 +315,15 @@ static void handleSet() {
     else if (k == "o2mV")      { S.o2mV = clampf(v.toFloat(), 0, 1000); }
     else if (k == "o2Osc")     { S.o2Osc = argBool(v); }
     else if (k == "o2Hz")      { S.o2Hz = clampf(v.toFloat(), 0.1f, 10); }
+#if ENABLE_OBD
+    else if (k == "obdOn" || k == "canOn") { obdSetEnabled(argBool(v)); }
+    else if (k == "obdBus")    { obdSetBus(v == "K" || v == "1"); }
+#endif
 #if ENABLE_CAN
-    else if (k == "canOn")     { canSetEnabled(argBool(v)); }
     else if (k == "canKbps")   { canSetKbps(v.toInt()); }
+#endif
+#if ENABLE_KLINE
+    else if (k == "kProto")    { kSetProto(v.toInt()); }
 #endif
   }
   applyChanges(rebuild, rpmChange);
@@ -326,8 +354,8 @@ void setup() {
   updateAnalog();
 
   uiBegin();
-#if ENABLE_CAN
-  canBegin();
+#if ENABLE_OBD
+  obdBegin();
 #endif
 
 #if ENABLE_WEB
@@ -350,8 +378,8 @@ void loop() {
   server.handleClient();
 #endif
   uiLoop();
-#if ENABLE_CAN
-  canLoop();
+#if ENABLE_OBD
+  obdLoop();
 #endif
 
   static uint32_t last = 0;

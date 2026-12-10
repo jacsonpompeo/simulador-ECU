@@ -19,8 +19,8 @@ ESP_RIGHT = ["GPIO23", "GPIO22", "GPIO1/TX0", "GPIO3/RX0", "GPIO21", "GPIO19", "
              "GPIO5", "GPIO17/TX2", "GPIO16/RX2", "GPIO4", "GPIO2", "GPIO15", "GND", "3V3"]
 
 esp_nets = {
-    1: None, 2: "IO36", 3: "IO39", 4: "IO34", 5: "IO35", 6: "CAN_RX", 7: "O2_PWM",
-    8: "TPS_DAC", 9: "MAP_DAC", 10: "CLT_PWM", 11: "IO14", 12: "IO12", 13: "IO13",
+    1: None, 2: "IO36", 3: "IO39", 4: "IO34", 5: "K_RX", 6: "CAN_RX", 7: "O2_PWM",
+    8: "TPS_DAC", 9: "MAP_DAC", 10: "CLT_PWM", 11: "IO14", 12: "IO12", 13: "K_TX",
     14: "GND", 15: "+5V",
     16: "SPI_MOSI", 17: "CAN_TX", 18: None, 19: None, 20: "TOUCH_CS", 21: "SPI_MISO",
     22: "SPI_SCK", 23: "IO5", 24: "CMP_GPIO", 25: "CKP_GPIO", 26: "TFT_RST", 27: "TFT_DC",
@@ -55,7 +55,7 @@ part("J3", "Connector_Generic:Conn_01x14", "TFT 2.8 ILI9341+XPT2046", FP_H % 14,
       8: "+3V3", 9: "SPI_MISO", 10: "SPI_SCK", 11: "TOUCH_CS", 12: "SPI_MOSI", 13: "SPI_MISO", 14: None},
      (157.48, 132.08), mpn="Barra de pinos 1x14 macho 2,54 mm (cabo para a tela)")
 part("J4", "Connector_Generic:Conn_01x10", "EXPANSAO", FP_H % 10,
-     {1: "+3V3", 2: "GND", 3: "IO34", 4: "IO35", 5: "IO36", 6: "IO39", 7: "IO14", 8: "IO12", 9: "IO13", 10: "IO5"},
+     {1: "+3V3", 2: "GND", 3: "IO34", 4: "K_RX", 5: "IO36", 6: "IO39", 7: "IO14", 8: "IO12", 9: "K_TX", 10: "IO5"},
      (203.2, 132.08), mpn="Barra de pinos 1x10 macho 2,54 mm")
 
 # ---------------- CAN ----------------
@@ -67,10 +67,23 @@ part("R22", "Device:R", "120", FP_R, {1: "CANH", 2: "CAN_TERM"}, (304.8, 137.16)
 part("JP3", "Connector_Generic:Conn_01x02", "TERM 120R", FP_H % 2, {1: "CAN_TERM", 2: "CANL"}, (325.12, 137.16),
      mpn="Barra 1x2 + jumper", desc="Fechar para ligar a terminação de 120 Ω")
 
+# ---------------- Linha K (ISO 9141-2 / KWP2000) ----------------
+# L9637D alimentado em 3,3 V (VCC aceita 3 a 7 V): RX/TX ficam no nível do ESP32.
+# LI (comparador da linha L) não é usado: ligado ao GND.
+part("U4", "ecu_sim:L9637D", "L9637D", "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
+     {1: "K_RX", 2: None, 3: "+3V3", 4: "K_TX", 5: "GND", 6: "KLINE", 7: "+12V", 8: "GND"},
+     (304.8, 180.34), mpn="STMicroelectronics L9637D013TR (SOIC-8)", desc="Transceptor da linha K (ISO 9141)")
+part("C10", "Device:C", "100nF", FP_C, {1: "+3V3", 2: "GND"}, (327.66, 180.34), mpn="Cerâmico 100 nF 50 V")
+part("C11", "Device:C", "100nF", FP_C, {1: "+12V", 2: "GND"}, (340.36, 180.34), mpn="Cerâmico 100 nF 50 V")
+part("R23", "Device:R", "510", FP_R, {1: "+12V", 2: "K_PU"}, (355.6, 180.34), mpn="Resistor 510 Ω 0,6 W filme metálico",
+     desc="Pull-up da linha K (lado do testador, ISO 9141)")
+part("JP4", "Connector_Generic:Conn_01x02", "PULLUP K 510R", FP_H % 2, {1: "K_PU", 2: "KLINE"}, (373.38, 180.34),
+     mpn="Barra 1x2 + jumper", desc="Fechar para ligar o pull-up de 510 Ω da linha K")
+
 # ---------------- Borne da ECU ----------------
-part("J2", "Connector:Screw_Terminal_01x10", "ECU", "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-10-5.08_1x10_P5.08mm_Horizontal",
-     {1: "CANH", 2: "CANL", 3: "CKP", 4: "CMP", 5: "TPS", 6: "MAP", 7: "CLT", 8: "O2", 9: "GND", 10: "VIN_12V"},
-     (370.84, 137.16), mpn="Borne 10 vias 5,08 mm (ou 5x KF301-2P encaixados)")
+part("J2", "Connector:Screw_Terminal_01x11", "ECU", "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-11-5.08_1x11_P5.08mm_Horizontal",
+     {1: "CANH", 2: "CANL", 3: "CKP", 4: "CMP", 5: "TPS", 6: "MAP", 7: "CLT", 8: "O2", 9: "GND", 10: "VIN_12V", 11: "KLINE"},
+     (370.84, 139.7), mpn="Borne 11 vias 5,08 mm (ou KF301-2P/3P encaixados)")
 
 # ---------------- CKP / CMP ----------------
 def hall(n, ref0, sig, x, y, jp, q):
@@ -133,6 +146,7 @@ TEXTS = [
     ("TELA 2.8\" ILI9341 + TOUCH XPT2046 / EXPANSÃO", (139.7, 106.68)),
     ("CAN / OBD-II (SN65HVD230)", (238.76, 106.68)),
     ("BORNE DA ECU", (355.6, 106.68)),
+    ("LINHA K / ISO 9141-2 e KWP2000 (L9637D) - pino 7 do OBD", (284.48, 160.02)),
     ("SAÍDAS CKP / CMP (coletor aberto, tipo Hall)", (20.32, 190.5)),
     ("SAÍDAS ANALÓGICAS 0-5 V (TPS, MAP, CLT) E SONDA 0-1 V (LM324 em 12 V)", (93.98, 186.69)),
     ("Ganho TPS/MAP/CLT = 1 + 10k/20k = 1,5   |   O2: divisor 22k/10k + seguidor", (93.98, 191.77)),

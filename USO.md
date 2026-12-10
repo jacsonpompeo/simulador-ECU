@@ -5,7 +5,7 @@ Gera, na bancada, os sinais que a ECU espera receber do motor:
 - **Rotação (CKP)**: roda fônica **60-2** ou **36-1**, de 30 a 12.000 rpm, com varredura automática.
 - **Fase (CMP)**: um pulso a cada 2 voltas, com posição ajustável.
 - **TPS** (0 a 100 %), **MAP** (kPa), **temperatura do motor** (°C) e **sonda lambda** (mV, fixa ou oscilando rico/pobre).
-- **CAN / OBD-II**: lê da ECU, como um scanner, o que ela está "enxergando" (rotação, TPS, MAP, temperatura, sonda e tensão da bateria), para comparar com o que está sendo simulado.
+- **OBD-II (CAN ou linha K)**: lê da ECU, como um scanner, o que ela está "enxergando" (rotação, TPS, MAP, temperatura, sonda e tensão da bateria), para comparar com o que está sendo simulado.
 
 A interface principal é a **tela touch 2.8"**. Há também um painel web opcional pelo Wi-Fi.
 
@@ -14,7 +14,10 @@ Arquivos:
 - `src/config.h` – pinos, Wi-Fi e curvas dos sensores (o que você mais vai editar)
 - `src/main.cpp` – gerador da roda fônica e das saídas analógicas
 - `src/ui.h` – telas e botões touch
+- `src/obd.h` – escolhe o barramento (CAN ou linha K) e liga/desliga a leitura
+- `src/obd_common.h` – tabela de PIDs comum aos dois barramentos
 - `src/can_obd.h` – leitura OBD-II pela rede CAN
+- `src/kline_obd.h` – leitura OBD-II pela linha K (ISO 9141-2 / KWP2000)
 - `src/web_page.h` – painel web
 - `ESQUEMA.md` – ligação elétrica, lista de material e proteção
 
@@ -52,16 +55,20 @@ Para refazer: aba **AJUSTES > CALIBRAR TOQUE**, ou ligue o ESP32 com o dedo na t
 - **Fase em X graus**: posição do pulso de fase, contada a partir do 1º dente depois da falha (0 a 714°, passo de 6°).
 - **Varrer min / max**: limites da varredura.
 
-**Aba CAN**
+**Aba OBD**
 
 - Tabela com o valor **SIMULADO** ao lado do valor **LIDO NA ECU** via OBD-II. Em verde: resposta recente; `--`: a ECU não respondeu aquele dado.
-- **CAN ON/OFF** liga/desliga a leitura; **500/250 kbps** troca a velocidade (a maioria das ECUs OBD-II usa 500).
-- O status mostra "ECU respondendo" ou "sem resposta". Se ficar sem resposta: confira CAN-H/CAN-L invertidos, a terminação de 120 Ω (ver `ESQUEMA.md`), a velocidade e se a ECU está com pós-chave ligado.
+- **ON/OFF** liga/desliga a leitura.
+- **CAN / LINHA K** escolhe o barramento. Carros mais novos usam CAN; muitos nacionais mais antigos usam a linha K (pino 7 do OBD).
+- O terceiro botão muda a opção do barramento: no CAN, **500/250 kbps** (a maioria usa 500); na linha K, o protocolo **AUTO / 9141-2 / KWP 5bd / KWP rap** (comece em AUTO).
+- O status mostra "ECU OK", "iniciando" (linha K fazendo o init, uns 2,5 s) ou "sem resposta".
+- Sem resposta no CAN: confira CAN-H/CAN-L invertidos, a terminação de 120 Ω (ver `ESQUEMA.md`), a velocidade e se a ECU está com pós-chave ligado.
+- Sem resposta na linha K: confira o fio no pino 7, o jumper JP4 (pull-up 510 Ω) fechado, os 12 V chegando no L9637D e o pós-chave. Se a ECU for conhecida, escolha o protocolo certo em vez de AUTO.
 - Útil para conferir se a ECU está lendo o sinal certo. Exemplo: simulando 3000 rpm, ela deve informar cerca de 3000. Se a ECU não sincronizar a roda fônica, informa 0.
 
 ## 4. Painel web (opcional)
 
-Com `ENABLE_WEB 1` em `config.h`, conecte o celular na rede **ECU-SIM** (senha `ecusim123`) e abra **http://192.168.4.1**. Tela e painel controlam os mesmos valores. Para desligar o Wi-Fi, use `ENABLE_WEB 0`. O painel também mostra os dados lidos pela CAN.
+Com `ENABLE_WEB 1` em `config.h`, conecte o celular na rede **ECU-SIM** (senha `ecusim123`) e abra **http://192.168.4.1**. Tela e painel controlam os mesmos valores. Para desligar o Wi-Fi, use `ENABLE_WEB 0`. O painel também mostra os dados lidos por OBD (CAN ou linha K) e permite trocar o barramento e o protocolo.
 
 ## 5. Ajustes para a sua ECU (`src/config.h`)
 
@@ -80,5 +87,6 @@ Um timer de hardware (resolução de 0,1 µs) gera um ciclo completo de 720° (2
 - DACs do ESP32 têm 8 bits (passos de ~20 mV na saída de 5 V) e um pequeno erro de offset; confira com multímetro e ajuste os `GAIN_*`.
 - As configurações voltam ao padrão quando o ESP32 é desligado (só a calibração do toque fica salva).
 - A parte CAN só lê dados ao vivo (modo 01, mensagens de um quadro). Ainda não lê códigos de falha (DTC) nem VIN, que precisam de mensagens de vários quadros (ISO-TP). O exemplo do artigo faz isso e pode ser a próxima etapa.
-- Só para ECUs com OBD-II em CAN (11 bits). ECUs com K-Line/KWP (comuns em carros mais antigos) não respondem.
-- Próximas etapas possíveis: DTC/VIN via CAN, mais padrões de roda fônica, perfis salvos.
+- OBD-II em CAN (11 bits) e na linha K (ISO 9141-2 e KWP2000, init de 5 baud ou rápido). ECUs com protocolos de fábrica fora do OBD-II (por exemplo diagnóstico próprio do fabricante em 4800 bps) não respondem.
+- A linha K também só lê dados ao vivo (modo 01). DTC pela linha K é a próxima etapa natural.
+- Próximas etapas possíveis: DTC/VIN via CAN e linha K, mais padrões de roda fônica, perfis salvos.

@@ -1,7 +1,7 @@
 Qtde,Referências,Valor,Peça sugerida / observação,Footprint
 1,A1,ESP32 DevKit V1 (30 pinos),ESP32 DevKit V1 DOIT 30 pinos + 2x barra fêmea 1x15,ecu_sim:ESP32_DevKit_V1_30pin_Socket
 1,C1,100uF 25V,"Eletrolítico 100 uF 25 V 6,3 mm",Capacitor_THT:CP_Radial_D6.3mm_P2.50mm
-4,C2 C4 C8 C9,100nF,Cerâmico 100 nF 50 V,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm
+6,C2 C4 C8 C9 C10 C11,100nF,Cerâmico 100 nF 50 V,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm
 1,C3,22uF 16V,Eletrolítico 22 uF 16 V 5 mm,Capacitor_THT:CP_Radial_D5.0mm_P2.00mm
 2,C5 C6,1uF,Cerâmico 1 uF 50 V (passo 5 mm),Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm
 1,C7,4.7uF,"Cerâmico 4,7 uF 25 V (passo 5 mm)",Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm
@@ -9,12 +9,13 @@ Qtde,Referências,Valor,Peça sugerida / observação,Footprint
 1,D2,LED verde,LED 3 mm verde,LED_THT:LED_D3.0mm
 3,D3 D4 D5,5V1,"BZX79-C5V1 / BZX55C5V1 (0,5 W)",Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal
 1,J1,12V IN,"Borne KF301/MKDS 2 vias 5,08 mm","TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal"
-1,J2,ECU,"Borne 10 vias 5,08 mm (ou 5x KF301-2P encaixados)","TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-10-5.08_1x10_P5.08mm_Horizontal"
+1,J2,ECU,"Borne 11 vias 5,08 mm (ou KF301-2P/3P encaixados)","TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-11-5.08_1x11_P5.08mm_Horizontal"
 1,J3,TFT 2.8 ILI9341+XPT2046,"Barra de pinos 1x14 macho 2,54 mm (cabo para a tela)",Connector_PinHeader_2.54mm:PinHeader_1x14_P2.54mm_Vertical
 1,J4,EXPANSAO,"Barra de pinos 1x10 macho 2,54 mm",Connector_PinHeader_2.54mm:PinHeader_1x10_P2.54mm_Vertical
 1,JP1,PULLUP CKP 5V/12V,Barra 1x3 + jumper,Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical
 1,JP2,PULLUP CMP 5V/12V,Barra 1x3 + jumper,Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical
 1,JP3,TERM 120R,Barra 1x2 + jumper,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical
+1,JP4,PULLUP K 510R,Barra 1x2 + jumper,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical
 2,Q1 Q2,BC337,BC337-40,Package_TO_SOT_THT:TO-92_Inline
 1,R1,2k2,"Resistor 2,2 kΩ 1/4 W",Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal
 4,R2 R4 R5 R7,1k,Resistor 1 kΩ 1/4 W,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal
@@ -23,9 +24,11 @@ Qtde,Referências,Valor,Peça sugerida / observação,Footprint
 4,R10 R13 R18 R21,100,Resistor 100 Ω 1/4 W,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal
 1,R19,22k,Resistor 22 kΩ 1/4 W,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal
 1,R22,120,Resistor 120 Ω 1/4 W,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal
+1,R23,510,"Resistor 510 Ω 0,6 W filme metálico",Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal
 1,U1,R-78E5.0-1.0,RECOM R-78E5.0-1.0 (ou conversor 7805 chaveado compatível),Converter_DCDC:Converter_DCDC_RECOM_R-78E-0.5_THT
 1,U2,LM324,LM324N (DIP-14) + soquete,Package_DIP:DIP-14_W7.62mm_Socket
 1,U3,SN65HVD230,SN65HVD230DR (SOIC-8),Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
+1,U4,L9637D,STMicroelectronics L9637D013TR (SOIC-8),Package_SO:SOIC-8_3.9x4.9mm_P1.27mm
 2,(A1),"Barra fêmea 1x15 2,54 mm",Soquete do ESP32,-
-3,(JP1-JP3),"Jumper 2,54 mm",Jumpers de configuração,-
+4,(JP1-JP4),"Jumper 2,54 mm",Jumpers de configuração,-
 4,H1-H4,Espaçador M3 + parafusos,Fixação,-

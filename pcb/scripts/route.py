@@ -3,6 +3,11 @@ import os, re, subprocess, sys
 import pcbnew
 
 PCB = sys.argv[1]
+# Alterações feitas depois do roteamento salvo no .ses (v1.1: linha K):
+# nets renomeadas (nome antigo no .ses -> nome novo) e componentes novos,
+# cujas colisões são removidas e cujas ligações são completadas por maze_route.py.
+NET_RENAME = {"IO35": "K_RX", "IO13": "K_TX"}
+NEW_REFS = ["U4", "C10", "C11", "R23", "JP4"]
 PASSES = sys.argv[2] if len(sys.argv) > 2 else "40"
 base = os.path.splitext(PCB)[0]
 dsn, ses = base + ".dsn", base + ".ses"
@@ -57,7 +62,7 @@ scale = 1000.0 * float(resn[2]) if resn[1] == "um" else None  # unidades por mm
 def P(x, y): return pcbnew.VECTOR2I(mm(float(x) / scale), mm(-float(y) / scale))
 seen = set(); ntr = nvia = 0
 for net in sfindall(sfind(routes, "network_out"), "net"):
-    ni = b.FindNet(net[1])
+    ni = b.FindNet(NET_RENAME.get(net[1], net[1]))
     for w in sfindall(net, "wire"):
         path = sfind(w, "path")
         layer = pcbnew.F_Cu if path[1] == "F.Cu" else pcbnew.B_Cu
@@ -99,24 +104,31 @@ FIX = os.path.join(os.path.dirname(PCB) or ".", "route_fixups.py")
 if os.path.exists(FIX):
     exec(open(FIX).read())
 # remove trechos soltos (pontas sem conexão)
-for _ in range(10):
-    tracks = list(b.GetTracks())
-    pads = list(b.GetPads())
-    def connected(t, p):
-        for o in tracks:
-            if o is t or o.GetNetCode() != t.GetNetCode(): continue
-            if o.Type() == pcbnew.PCB_VIA_T:
-                if o.HitTest(p): return True
-            elif o.GetLayer() == t.GetLayer() and o.HitTest(p): return True
-        for pd in pads:
-            if pd.GetNetCode() == t.GetNetCode() and pd.IsOnLayer(t.GetLayer()) and pd.HitTest(p): return True
-        return False
-    dang = [t for t in tracks if t.Type() == pcbnew.PCB_TRACE_T and not (connected(t, t.GetStart()) and connected(t, t.GetEnd()))]
-    if not dang:
-        break
-    for t in dang:
-        b.Remove(t)
-    print("removidos", len(dang), "trechos soltos")
+def remove_dangling():
+  for _ in range(10):
+      tracks = list(b.GetTracks())
+      pads = list(b.GetPads())
+      def connected(t, p):
+          for o in tracks:
+              if o is t or o.GetNetCode() != t.GetNetCode(): continue
+              if o.Type() == pcbnew.PCB_VIA_T:
+                  if o.HitTest(p): return True
+              elif o.GetLayer() == t.GetLayer() and o.HitTest(p): return True
+          for pd in pads:
+              if pd.GetNetCode() == t.GetNetCode() and pd.IsOnLayer(t.GetLayer()) and pd.HitTest(p): return True
+          return False
+      dang = [t for t in tracks if t.Type() == pcbnew.PCB_TRACE_T and not (connected(t, t.GetStart()) and connected(t, t.GetEnd()))]
+      if not dang:
+          break
+      for t in dang:
+          b.Remove(t)
+      print("removidos", len(dang), "trechos soltos")
+
+remove_dangling()
+from maze_route import ripup_colliding, complete
+ripup_colliding(b, [r for r in NEW_REFS if b.FindFootprintByReference(r)])
+remove_dangling()
+print("maze_route:", complete(b), "ligações roteadas")
 
 # ---- vias de costura de GND nas áreas livres ----
 import math

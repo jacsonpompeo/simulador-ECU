@@ -33,7 +33,7 @@ struct Widget {
   uint16_t ccache;             // ultima cor desenhada
 };
 
-static int page = 0;           // 0 MOTOR, 1 SENSORES, 2 AJUSTES, 3 CAN
+static int page = 0;           // 0 MOTOR, 1 SENSORES, 2 AJUSTES, 3 OBD (CAN / linha K)
 static bool needFull = true;
 static float accel = 1;        // multiplicador do passo ao segurar
 
@@ -54,8 +54,8 @@ static Widget TABS[] = {
   {0,   0, 79, 36, K_BTN, 2, false, []() -> String { return String("MOTOR"); },   []{ return (uint16_t)(page == 0 ? C_ACCENT : C_BTN); }, []{ setPage(0); }},
   {80,  0, 79, 36, K_BTN, 2, false, []() -> String { return String("SENSOR"); },  []{ return (uint16_t)(page == 1 ? C_ACCENT : C_BTN); }, []{ setPage(1); }},
   {160, 0, 79, 36, K_BTN, 2, false, []() -> String { return String("AJUSTES"); }, []{ return (uint16_t)(page == 2 ? C_ACCENT : C_BTN); }, []{ setPage(2); }},
-#if ENABLE_CAN
-  {240, 0, 80, 36, K_BTN, 2, false, []() -> String { return String("CAN"); },     []{ return (uint16_t)(page == 3 ? C_ACCENT : C_BTN); }, []{ setPage(3); }},
+#if ENABLE_OBD
+  {240, 0, 80, 36, K_BTN, 2, false, []() -> String { return String("OBD"); },     []{ return (uint16_t)(page == 3 ? C_ACCENT : C_BTN); }, []{ setPage(3); }},
 #endif
 };
 
@@ -121,8 +121,8 @@ static Widget P_CFG[] = {
   {218, 220, 98, 20, K_BTN, 1, false, []() -> String { return String("CALIBRAR TOQUE"); }, cBtn, []{ runCalibration(); }},
 };
 
-// ---------- pagina CAN: valor simulado x valor que a ECU informa via OBD ----------
-#if ENABLE_CAN
+// ---------- pagina OBD: valor simulado x valor que a ECU informa (CAN ou linha K) ----------
+#if ENABLE_OBD
 static uint16_t cEcu(int i) { return obdFresh(i) ? (uint16_t)TFT_GREEN : (uint16_t)C_DIM; }
 #define CROW(y, label, simFn, idx, dec) \
   {4,   y, 70,  26, K_VAL, 4, false, []() -> String { return String(label); }, cBg, nullptr}, \
@@ -137,15 +137,14 @@ static Widget P_CAN[] = {
   CROW(114, "MAP",  []() -> String { return fmt(S.mapKpa, 0); }, OBD_MAP, 0),
   CROW(140, "TEMP", []() -> String { return fmt(S.cltC, 0); }, OBD_CLT, 0),
   CROW(166, "O2",   []() -> String { return fmt(o2Volts() * 1000, 0); }, OBD_O2, 0),
-  {4,   198, 100, 40, K_BTN, 2, false, []() -> String { return String(canOn ? "CAN: ON" : "CAN: OFF"); },
-      []{ return (uint16_t)(canOn ? C_ON : C_BTN); }, []{ canSetEnabled(!canOn); }},
-  {108, 198, 90, 40, K_BTN, 2, false, []() -> String { return String(canKbps) + " kbps"; }, cBtn,
-      []{ canSetKbps(canKbps == 500 ? 250 : 500); }},
-  {202, 198, 114, 40, K_VAL, 2, false, []() -> String {
-      if (!canOn) return String("desligado");
-      if (canLinkOk()) return String("ECU respondendo");
-      return String("sem resposta"); },
-    []{ return (uint16_t)(canLinkOk() ? TFT_GREEN : (canOn ? C_OFF : C_DIM)); }, nullptr},
+  // [liga/desliga] [barramento CAN/K] [velocidade CAN ou protocolo K] estado
+  {4,   198, 62, 40, K_BTN, 2, false, []() -> String { return String(obdOn ? "ON" : "OFF"); },
+      []{ return (uint16_t)(obdOn ? C_ON : C_BTN); }, []{ obdSetEnabled(!obdOn); }},
+  {70,  198, 70, 40, K_BTN, 2, false, []() -> String { return String(obdBus == BUS_K ? "LINHA K" : "CAN"); }, cBtn,
+      []{ obdSetBus(obdBus == BUS_K ? BUS_CAN : BUS_K); }},
+  {144, 198, 82, 40, K_BTN, 2, false, []() -> String { return obdOptText(); }, cBtn, []{ obdNextOpt(); }},
+  {230, 198, 86, 40, K_VAL, 2, false, []() -> String { return obdStatus(); },
+    []{ return (uint16_t)(obdLinkOk() ? TFT_GREEN : (obdOn ? C_OFF : C_DIM)); }, nullptr},
 };
 #endif
 
@@ -154,7 +153,7 @@ static Page PAGES[] = {
   {P_MOTOR, sizeof(P_MOTOR) / sizeof(Widget)},
   {P_SENS,  sizeof(P_SENS) / sizeof(Widget)},
   {P_CFG,   sizeof(P_CFG) / sizeof(Widget)},
-#if ENABLE_CAN
+#if ENABLE_OBD
   {P_CAN,   sizeof(P_CAN) / sizeof(Widget)},
 #endif
 };

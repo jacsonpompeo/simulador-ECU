@@ -40,6 +40,8 @@ PL = {
     "R5": (47.0, 66.62, V), "R6": (50.0, 66.62, V), "Q2": (53.0, 63.0, 0), "R7": (59.0, 66.62, V), "JP2": (62.5, 60.0, 0),
     # CAN
     "U3": (40.5, 50.0, 0), "C9": (37.5, 57.5, 0), "R22": (39.0, 69.0, V), "JP3": (42.5, 62.0, 0),
+    # linha K
+    "U4": (91.0, 60.0, 0), "C10": (86.5, 55.0, 0), "C11": (86.5, 64.5, 0), "R23": (97.9, 63.62, V), "JP4": (94.5, 64.5, 0),
 }
 
 # ---------- netlist ----------
@@ -96,7 +98,7 @@ for ref, c in comps.items():
         fp.Reference().SetTextSize(pcbnew.VECTOR2I(mm(0.8), mm(0.8)))
         fp.Reference().SetTextThickness(mm(0.12))
 
-for ref in ("JP1", "JP2", "JP3"):
+for ref in ("JP1", "JP2", "JP3", "JP4"):
     board.FindFootprintByReference(ref).Reference().SetVisible(False)
 for pad in board.FindFootprintByReference("J3").Pads():
     if pad.GetNumber() == "2":
@@ -133,7 +135,7 @@ def txt(s, x, y, size=1.0, layer=pcbnew.F_SilkS, rot=0, bold=False, just=0):
     if layer == pcbnew.B_SilkS: tt.SetMirrored(True)
     board.Add(tt)
 
-ecu = ["CANH", "CANL", "CKP", "CMP", "TPS", "MAP", "CLT", "O2", "GND", "+12V"]
+ecu = ["CANH", "CANL", "CKP", "CMP", "TPS", "MAP", "CLT", "O2", "GND", "+12V", "K"]
 for i, n in enumerate(ecu):
     txt(n, 48.0 + i * 5.08, 68.6, 0.8)
 txt("ECU", 44.2, 75.0, 1.0, rot=90)
@@ -143,18 +145,19 @@ tft = ["VCC", "GND", "CS", "RST", "DC", "MOSI", "SCK", "LED", "MISO", "TCLK", "T
 for i, n in enumerate(tft):
     txt(n, 12.0 + i * 2.54, 7.0, 0.8, rot=90, just=1)
 txt("TELA 2.8\" ILI9341 / XPT2046", 28.5, 1.6, 0.8)
-exp = ["3V3", "GND", "34", "35", "36", "39", "14", "12", "13", "5"]
+exp = ["3V3", "GND", "34", "KRX", "36", "39", "14", "12", "KTX", "5"]
 for i, n in enumerate(exp):
     txt(n, 52.0 + i * 2.54, 7.9, 0.8, rot=90, just=1)
 txt("EXPANSAO", 63.5, 1.6, 0.8)
 txt("5V", 64.0, 50.0, 0.8, just=-1); txt("12V", 64.0, 55.08, 0.8, just=-1); txt("JP1 CKP", 62.5, 47.6, 0.8)
 txt("5V", 64.0, 60.0, 0.8, just=-1); txt("12V", 64.0, 65.08, 0.8, just=-1); txt("JP2 CMP", 62.5, 57.6, 0.8)
 txt("TERM", 42.5, 67.4, 0.8); txt("JP3 120R", 45.0, 63.3, 0.8, rot=90)
+txt("JP4 K", 92.85, 65.8, 0.8, rot=90)
 txt("SIMULADOR DE ECU ESP32", 90.5, 4.2, 1.2, bold=True)
-txt("v1.0  2026-12", 90.5, 6.4, 0.8)
+txt("v1.1  2026-12", 90.5, 6.4, 0.8)
 txt("Teste as saidas com multimetro antes de ligar na ECU", 72.0, 46.4, 0.8, layer=pcbnew.B_SilkS)
-txt("SIMULADOR DE ECU ESP32 v1.0", 72.0, 41.8, 1.0, layer=pcbnew.B_SilkS)
-txt("CERN-OHL-S v2", 72.0, 44.0, 0.8, layer=pcbnew.B_SilkS)
+txt("SIMULADOR DE ECU ESP32 v1.1", 72.0, 41.8, 1.0, layer=pcbnew.B_SilkS)
+txt("CERN-OHL-P v2", 72.0, 44.0, 0.8, layer=pcbnew.B_SilkS)
 
 # ---------- regras (JLCPCB/PCBWay: folga 0,2 mm, trilha mín. 0,25 mm, via 0,6/0,3) ----------
 ds = board.GetDesignSettings()
