@@ -1,0 +1,3 @@
+(fp_lib_table
+  (lib (name "ecu_sim")(type "KiCad")(uri "${KIPRJMOD}/lib/ecu_sim.pretty")(options "")(descr "Simulador de ECU"))
+)

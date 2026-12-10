@@ -1,0 +1,17 @@
+** Drc report for ecu-simulador-pcb.kicad_pcb **
+** Created on 2026-12-10 03:09:52 **
+
+** Found 2 DRC violations **
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; Severity: warning
+    @(152.0000 mm, 57.9000 mm): PCB Text '3V3' on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; Severity: warning
+    @(210.0000 mm, 53.0000 mm): Line on Edge.Cuts
+    @(209.3600 mm, 114.8400 mm): Line on F.Silkscreen
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** End of Report **
