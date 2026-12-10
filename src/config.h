@@ -1,0 +1,61 @@
+#pragma once
+// =====================================================================
+//  CONFIGURACAO DO SIMULADOR - ajuste aqui conforme seu hardware/ECU
+// =====================================================================
+
+// ---------- Painel web (opcional, interface secundaria) ----------
+// A interface principal e a tela touch. Com ENABLE_WEB 1 o ESP32 tambem
+// cria uma rede Wi-Fi: conecte e abra http://192.168.4.1
+#define ENABLE_WEB        1
+#define WIFI_AP_SSID      "ECU-SIM"
+#define WIFI_AP_PASS      "ecusim123"     // minimo 8 caracteres
+
+// ---------- Pinos ----------
+// Tela ILI9341 + touch XPT2046 usam: SCK 18, MOSI 23, MISO 19, TFT_CS 15,
+// TFT_DC 2, TFT_RST 4, TOUCH_CS 21  (definidos no platformio.ini)
+#define PIN_CKP           16   // roda fonica (rotacao)
+#define PIN_CMP           17   // sensor de fase (comando)
+#define PIN_TPS           25   // DAC1 -> amp. op. ganho 1,5 -> 0-5 V
+#define PIN_MAP           26   // DAC2 -> amp. op. ganho 1,5 -> 0-5 V
+#define PIN_CLT           27   // PWM + filtro RC -> amp. op. ganho 1,5 -> 0-5 V
+#define PIN_O2            33   // PWM + filtro RC -> divisor -> 0-1 V
+
+// ---------- Estagios de saida (ver ESQUEMA.md) ----------
+// Tensao final = tensao no pino do ESP32 * ganho
+#define GAIN_TPS          1.5f   // nao inversor: 1 + 10k/20k
+#define GAIN_MAP          1.5f
+#define GAIN_CLT          1.5f
+#define GAIN_O2           0.3125f // divisor 22k (cima) / 10k (baixo)
+
+// ---------- TPS ----------
+#define TPS_V_0PCT        0.50f  // tensao com borboleta fechada
+#define TPS_V_100PCT      4.50f  // tensao com borboleta toda aberta
+
+// ---------- MAP (linear) ----------
+#define MAP_KPA_LOW       20.0f   // kPa  ->
+#define MAP_V_LOW         0.40f   //        tensao correspondente
+#define MAP_KPA_HIGH      105.0f  // kPa  ->
+#define MAP_V_HIGH        4.65f   //        tensao correspondente
+
+// ---------- CLT (NTC, modelo beta) ----------
+// Valores tipicos de sensor de temperatura automotivo (~2,5k a 20 C)
+#define CLT_R_REF         2500.0f // ohms na temperatura de referencia
+#define CLT_T_REF         20.0f   // C
+#define CLT_BETA          3435.0f
+#define CLT_R_PULLUP      2490.0f // resistor de pull-up interno da ECU
+#define CLT_V_REF         5.0f    // tensao de referencia da ECU
+
+// ---------- PWM dos canais filtrados ----------
+#define PWM_FREQ          20000
+#define PWM_BITS          10
+
+// ---------- CAN / OBD-II (le os dados da ECU como um scanner) ----------
+// Transceptor 3,3 V SN65HVD230/231/232/233. Baseado no exemplo
+// how2electronics "ESP32 CAN Bus OBD-II Scanner" (TWAI nativo do ESP32).
+#define ENABLE_CAN        1
+#define PIN_CAN_TX        22   // -> pino D (TXD) do transceptor
+#define PIN_CAN_RX        32   // <- pino R (RXD) do transceptor
+#define CAN_DEFAULT_KBPS  500  // 500 ou 250
+#define OBD_REQ_ID        0x7DF // requisicao funcional OBD-II
+#define OBD_PERIOD_MS     100   // intervalo entre pedidos de PID
+#define OBD_TIMEOUT_MS    80    // espera pela resposta
