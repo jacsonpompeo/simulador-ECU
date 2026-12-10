@@ -80,3 +80,24 @@
 #define K_GAP_MS          30   // silencio que encerra uma resposta
 
 #define ENABLE_OBD        (ENABLE_CAN || ENABLE_KLINE)
+
+// ---------- Potenciometros (controle fisico de RPM, TPS e MAP) ----------
+// Potenciometros de 10k entre 3,3 V e GND, cursor no pino (ADC1, funciona com Wi-Fi).
+// Ligue/desligue na aba E/S: ligado, os potenciometros mandam nesses valores.
+#define ENABLE_POTS       1
+#define PIN_POT_RPM       34
+#define PIN_POT_TPS       36   // VP
+#define PIN_POT_MAP       39   // VN
+#define POT_RPM_MAX       8000.0f // rpm com o potenciometro no fim
+#define POT_RPM_MIN_ON    200.0f  // abaixo disso o motor fica parado (0 rpm)
+#define POT_MAP_MIN       20.0f   // kPa no inicio do curso
+#define POT_MAP_MAX       105.0f  // kPa no fim do curso
+#define POT_DEADBAND      0.02f   // 2 % nas pontas do curso viram 0 % / 100 %
+
+// ---------- Reles (placa: K1 pos-chave 15, K2 auxiliar) ----------
+// Rele 12 V acionado por transistor BC337. Os dois comecam desligados.
+#define ENABLE_RELAYS     1
+#define PIN_RELAY_15      12   // K1: liga +12 V no borne "15" (pos-chave da ECU)
+#define PIN_RELAY_AUX     14   // K2: contato seco NA/C/NF (bomba, ventoinha...)
+
+#define ENABLE_IO         (ENABLE_POTS || ENABLE_RELAYS)

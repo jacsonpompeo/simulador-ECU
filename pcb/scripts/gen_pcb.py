@@ -17,7 +17,7 @@ def pt(x, y): return pcbnew.VECTOR2I(mm(OX + x), mm(OY + y))
 # ---------- posicionamento: ref -> (x, y, rotação) em mm, origem no canto sup. esq. da placa ----------
 V = 90  # vertical (pad 2 acima do pad 1)
 PL = {
-    "H1": (3.5, 3.5, 0), "H2": (106.5, 3.5, 0), "H3": (3.5, 76.5, 0), "H4": (106.5, 76.5, 0),
+    "H1": (3.5, D.BOARD_TOP + 3.5, 0), "H2": (106.5, D.BOARD_TOP + 3.5, 0), "H3": (3.5, 76.5, 0), "H4": (106.5, 76.5, 0),
     "A1": (9.0, 39.4, 0),
     "J3": (12.0, 4.5, 90), "J4": (52.0, 4.5, 90),
     "J2": (48.0, 75.0, 0), "J1": (105.2, 62.0, 90),
@@ -42,6 +42,12 @@ PL = {
     "U3": (40.5, 50.0, 0), "C9": (37.5, 57.5, 0), "R22": (39.0, 69.0, V), "JP3": (42.5, 62.0, 0),
     # linha K
     "U4": (91.0, 60.0, 0), "C10": (86.5, 55.0, 0), "C11": (86.5, 64.5, 0), "R23": (97.9, 63.62, V), "JP4": (94.5, 64.5, 0),
+    # faixa de cima (y negativo): potenciômetros e relés
+    "RV1": (7.5, -28.0, 0), "RV2": (22.5, -28.0, 0), "RV3": (37.5, -28.0, 0),
+    "C12": (7.5, -14.0, 0), "C13": (22.5, -14.0, 0), "C14": (37.5, -14.0, 0),
+    "J5": (67.0, -34.4, 180), "J6": (95.0, -34.4, 180),
+    "R24": (52.5, -25.0, 0), "R26": (52.5, -21.0, 0), "Q3": (64.0, -24.0, 0), "D6": (67.5, -20.5, 0), "K1": (59.0, -10.0, 0),
+    "R25": (77.5, -25.0, 0), "R27": (77.5, -21.0, 0), "Q4": (89.0, -24.0, 0), "D7": (92.5, -20.5, 0), "K2": (83.0, -10.0, 0),
 }
 
 # ---------- netlist ----------
@@ -98,7 +104,7 @@ for ref, c in comps.items():
         fp.Reference().SetTextSize(pcbnew.VECTOR2I(mm(0.8), mm(0.8)))
         fp.Reference().SetTextThickness(mm(0.12))
 
-for ref in ("JP1", "JP2", "JP3", "JP4"):
+for ref in ("JP1", "JP2", "JP3", "JP4", "K1", "K2"):
     board.FindFootprintByReference(ref).Reference().SetVisible(False)
 for pad in board.FindFootprintByReference("J3").Pads():
     if pad.GetNumber() == "2":
@@ -121,8 +127,9 @@ def arc(cx, cy, sx, sy, ang):
     s.SetCenter(pt(cx, cy)); s.SetStart(pt(sx, sy)); s.SetArcAngleAndEnd(pcbnew.EDA_ANGLE(ang, pcbnew.DEGREES_T))
     s.SetLayer(pcbnew.Edge_Cuts); s.SetWidth(mm(0.1))
     board.Add(s)
-seg(R, 0, W - R, 0); seg(W, R, W, H - R); seg(W - R, H, R, H); seg(0, H - R, 0, R)
-arc(R, R, 0, R, 90); arc(W - R, R, W - R, 0, 90); arc(W - R, H - R, W, H - R, 90); arc(R, H - R, R, H, 90)
+T = D.BOARD_TOP
+seg(R, T, W - R, T); seg(W, T + R, W, H - R); seg(W - R, H, R, H); seg(0, H - R, 0, T + R)
+arc(R, T + R, 0, T + R, 90); arc(W - R, T + R, W - R, T, 90); arc(W - R, H - R, W, H - R, 90); arc(R, H - R, R, H, 90)
 
 # ---------- textos de serigrafia ----------
 def txt(s, x, y, size=1.0, layer=pcbnew.F_SilkS, rot=0, bold=False, just=0):
@@ -153,6 +160,12 @@ txt("5V", 64.0, 50.0, 0.8, just=-1); txt("12V", 64.0, 55.08, 0.8, just=-1); txt(
 txt("5V", 64.0, 60.0, 0.8, just=-1); txt("12V", 64.0, 65.08, 0.8, just=-1); txt("JP2 CMP", 62.5, 57.6, 0.8)
 txt("TERM", 42.5, 67.4, 0.8); txt("JP3 120R", 45.0, 63.3, 0.8, rot=90)
 txt("JP4 K", 92.85, 65.8, 0.8, rot=90)
+for x, n in ((7.5, "RPM"), (22.5, "TPS"), (37.5, "MAP")):
+    txt(n, x + 6.0, -17.2, 1.0, bold=True)
+txt("POTENCIOMETROS", 28.0, -37.6, 1.0)
+txt("15", 67.0, -30.4, 0.9); txt("GND", 61.92, -30.4, 0.9)
+txt("NA", 95.0, -30.4, 0.9); txt("C", 89.92, -30.4, 0.9); txt("NF", 84.84, -30.4, 0.9)
+txt("K1 POS-CHAVE", 68.0, -1.2, 0.9); txt("K2 AUX", 92.0, -1.2, 0.9)
 txt("SIMULADOR DE ECU ESP32", 90.5, 4.2, 1.2, bold=True)
 txt("v1.1  2026-12", 90.5, 6.4, 0.8)
 txt("Teste as saidas com multimetro antes de ligar na ECU", 72.0, 46.4, 0.8, layer=pcbnew.B_SilkS)

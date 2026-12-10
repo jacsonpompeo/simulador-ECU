@@ -47,7 +47,13 @@ small{color:#999}
   <span id="canst"></span></div>
  <div class="row" id="pids"></div>
 </div>
-<small>A tela touch do simulador e este painel controlam os mesmos valores.</small>
+<div class="card" id="iocard"><h2>Reles e potenciometros</h2>
+ <div class="row"><button id="relay15" onclick="set('relay15',!st.relay15?1:0)">Pos-chave 15</button>
+  <button id="relayAux" onclick="set('relayAux',!st.relayAux?1:0)">Rele auxiliar</button></div>
+ <div class="row"><button id="pots" onclick="set('pots',!st.pots?1:0)">Potenciometros</button>
+  <span id="potv"></span></div>
+</div>
+<small>A tela touch do simulador e este painel controlam os mesmos valores. Com os potenciometros ligados, RPM, TPS e MAP vem deles.</small>
 <script>
 let st={},busy=false,q=null,editing=null;
 const $=id=>document.getElementById(id);
@@ -74,6 +80,9 @@ function show(s){st=s;
   $('canst').textContent=o.status+(o.bus=='K'&&o.on?' - '+o.kprotoName:'')+' (tx '+o.tx+' / rx '+o.rx+')';
   $('pids').innerHTML=Object.entries(o.pids).map(([k,v])=>'<span class="val">'+k+': <b>'+(v===null?'--':(+v).toFixed(k=='BAT'?2:0))+'</b></span>').join('');}
  else $('cancard').style.display='none';
+ if(s.relay15!==undefined){tog('relay15',s.relay15);tog('relayAux',s.relayAux);}else{$('relay15').style.display=$('relayAux').style.display='none';}
+ if(s.pots!==undefined){tog('pots',s.pots);$('potv').textContent='RPM '+s.potRpm+' | TPS '+s.potTps+' % | MAP '+s.potMap+' kPa';}else{$('pots').style.display='none';}
+ if(s.relay15===undefined&&s.pots===undefined)$('iocard').style.display='none';
  $('cltv').textContent=s.cltC+' C ('+s.vClt+' V)';$('o2v').textContent=Math.round(s.vO2*1000)+' mV';}
 function poll(){if(!busy)fetch('/api/state').then(r=>r.json()).then(show).catch(()=>{})}
 poll();setInterval(poll,700);

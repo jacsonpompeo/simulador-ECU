@@ -19,8 +19,8 @@ ESP_RIGHT = ["GPIO23", "GPIO22", "GPIO1/TX0", "GPIO3/RX0", "GPIO21", "GPIO19", "
              "GPIO5", "GPIO17/TX2", "GPIO16/RX2", "GPIO4", "GPIO2", "GPIO15", "GND", "3V3"]
 
 esp_nets = {
-    1: None, 2: "IO36", 3: "IO39", 4: "IO34", 5: "K_RX", 6: "CAN_RX", 7: "O2_PWM",
-    8: "TPS_DAC", 9: "MAP_DAC", 10: "CLT_PWM", 11: "IO14", 12: "IO12", 13: "K_TX",
+    1: None, 2: "POT_TPS", 3: "POT_MAP", 4: "POT_RPM", 5: "K_RX", 6: "CAN_RX", 7: "O2_PWM",
+    8: "TPS_DAC", 9: "MAP_DAC", 10: "CLT_PWM", 11: "RLAUX_IN", 12: "RL15_IN", 13: "K_TX",
     14: "GND", 15: "+5V",
     16: "SPI_MOSI", 17: "CAN_TX", 18: None, 19: None, 20: "TOUCH_CS", 21: "SPI_MISO",
     22: "SPI_SCK", 23: "IO5", 24: "CMP_GPIO", 25: "CKP_GPIO", 26: "TFT_RST", 27: "TFT_DC",
@@ -55,7 +55,7 @@ part("J3", "Connector_Generic:Conn_01x14", "TFT 2.8 ILI9341+XPT2046", FP_H % 14,
       8: "+3V3", 9: "SPI_MISO", 10: "SPI_SCK", 11: "TOUCH_CS", 12: "SPI_MOSI", 13: "SPI_MISO", 14: None},
      (157.48, 132.08), mpn="Barra de pinos 1x14 macho 2,54 mm (cabo para a tela)")
 part("J4", "Connector_Generic:Conn_01x10", "EXPANSAO", FP_H % 10,
-     {1: "+3V3", 2: "GND", 3: "IO34", 4: "K_RX", 5: "IO36", 6: "IO39", 7: "IO14", 8: "IO12", 9: "K_TX", 10: "IO5"},
+     {1: "+3V3", 2: "GND", 3: "POT_RPM", 4: "K_RX", 5: "POT_TPS", 6: "POT_MAP", 7: "RLAUX_IN", 8: "RL15_IN", 9: "K_TX", 10: "IO5"},
      (203.2, 132.08), mpn="Barra de pinos 1x10 macho 2,54 mm")
 
 # ---------------- CAN ----------------
@@ -79,6 +79,32 @@ part("R23", "Device:R", "510", FP_R, {1: "+12V", 2: "K_PU"}, (355.6, 180.34), mp
      desc="Pull-up da linha K (lado do testador, ISO 9141)")
 part("JP4", "Connector_Generic:Conn_01x02", "PULLUP K 510R", FP_H % 2, {1: "K_PU", 2: "KLINE"}, (373.38, 180.34),
      mpn="Barra 1x2 + jumper", desc="Fechar para ligar o pull-up de 510 Ω da linha K")
+
+# ---------------- Relés (pós-chave 15 e saída auxiliar) ----------------
+# Relé 12 V acionado por BC337; 10k base-GND mantém o relé desligado no boot
+# (e o GPIO12 em nível baixo, como o ESP32 exige ao ligar).
+def rele(k, q, rb, rpd, d, sig, coil, x, y, pins, mpn_note):
+    part(f"R{rb}", "Device:R", "1k", FP_R, {1: f"{sig}_IN", 2: f"{sig}_B"}, (x, y), mpn="Resistor 1 kΩ 1/4 W")
+    part(f"R{rpd}", "Device:R", "10k", FP_R, {1: f"{sig}_B", 2: "GND"}, (x + 15.24, y), mpn="Resistor 10 kΩ 1/4 W")
+    part(q, "Transistor_BJT:BC337", "BC337", FP_TO92, {1: coil, 2: f"{sig}_B", 3: "GND"}, (x + 33.02, y), mpn="BC337-40")
+    part(d, "Diode:1N4148", "1N4148", FP_DZ, {1: "+12V", 2: coil}, (x + 50.8, y), mpn="1N4148", desc="Diodo de roda livre da bobina")
+    part(k, "Relay:SANYOU_SRD_Form_C", "SRD-12VDC-SL-C", "Relay_THT:Relay_SPDT_SANYOU_SRD_Series_Form_C",
+         {2: "+12V", 5: coil, **pins}, (x + 76.2, y), mpn="Relé Songle SRD-12VDC-SL-C (12 V, 10 A)", desc=mpn_note)
+rele("K1", "Q3", 24, 26, "D6", "RL15", "RL15_K", 292.1, 213.36, {1: "VIN_12V", 3: "OUT_15", 4: None},
+     "Liga o +12 V da entrada no borne 15 (pós-chave da ECU)")
+rele("K2", "Q4", 25, 27, "D7", "RLAUX", "RLAUX_K", 292.1, 236.22, {1: "AUX_C", 3: "AUX_NA", 4: "AUX_NF"},
+     "Contato seco para carga auxiliar (bomba, ventoinha, lâmpada)")
+part("J5", "Connector:Screw_Terminal_01x02", "15 / GND", "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",
+     {1: "OUT_15", 2: "GND"}, (398.78, 213.36), mpn="Borne KF301/MKDS 2 vias 5,08 mm")
+part("J6", "Connector:Screw_Terminal_01x03", "AUX NA/C/NF", "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal",
+     {1: "AUX_NA", 2: "AUX_C", 3: "AUX_NF"}, (398.78, 236.22), mpn="Borne KF301/MKDS 3 vias 5,08 mm")
+
+# ---------------- Potenciômetros (controle físico de RPM, TPS e MAP) ----------------
+for i, (rv, c, sig, lbl) in enumerate((("RV1", "C12", "POT_RPM", "RPM"), ("RV2", "C13", "POT_TPS", "TPS"), ("RV3", "C14", "POT_MAP", "MAP"))):
+    x, y = 106.68, 124.46 + i * 22.86
+    part(rv, "Device:R_Potentiometer", "10k " + lbl, "Potentiometer_THT:Potentiometer_Alps_RK09K_Single_Vertical",
+         {1: "+3V3", 2: sig, 3: "GND"}, (x, y), mpn="Potenciômetro 10 kΩ linear Alps RK09K vertical (ou similar 9 mm)")
+    part(c, "Device:C", "100nF", FP_C, {1: sig, 2: "GND"}, (x + 17.78, y), mpn="Cerâmico 100 nF 50 V")
 
 # ---------------- Borne da ECU ----------------
 part("J2", "Connector:Screw_Terminal_01x11", "ECU", "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-11-5.08_1x11_P5.08mm_Horizontal",
@@ -135,6 +161,10 @@ part("C8", "Device:C", "100nF", FP_C, {1: "+12V", 2: "GND"}, (ax + 116.84, 198.1
 for i in range(4):
     part(f"H{i+1}", "Mechanical:MountingHole", "M3", "MountingHole:MountingHole_3.2mm_M3", {}, (279.4 + i * 12.7, 50.8))
 
+# Faixa de cima da placa (v1.1): relés e potenciômetros. Coordenadas da placa (gen_pcb.py)
+# continuam com a origem no canto da placa v1.0; a faixa nova fica em y negativo.
+BOARD_TOP = -40.0
+
 # PWR_FLAGs (refs gerados)
 FLAGS = [("GND", (231.14, 50.8)), ("+12V", (243.84, 50.8)), ("VIN_12V", (256.54, 50.8))]
 
@@ -147,6 +177,8 @@ TEXTS = [
     ("CAN / OBD-II (SN65HVD230)", (238.76, 106.68)),
     ("BORNE DA ECU", (355.6, 106.68)),
     ("LINHA K / ISO 9141-2 e KWP2000 (L9637D) - pino 7 do OBD", (284.48, 160.02)),
+    ("RELÉS: K1 = pós-chave (15) da ECU, K2 = saída auxiliar (contato seco)", (289.56, 196.85)),
+    ("POTENCIÔMETROS (GPIO34/36/39)", (99.06, 110.49)),
     ("SAÍDAS CKP / CMP (coletor aberto, tipo Hall)", (20.32, 190.5)),
     ("SAÍDAS ANALÓGICAS 0-5 V (TPS, MAP, CLT) E SONDA 0-1 V (LM324 em 12 V)", (93.98, 186.69)),
     ("Ganho TPS/MAP/CLT = 1 + 10k/20k = 1,5   |   O2: divisor 22k/10k + seguidor", (93.98, 191.77)),

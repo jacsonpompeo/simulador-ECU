@@ -27,6 +27,8 @@ Este simulador faz isso com um **ESP32** e uma **tela touch**:
 | Temperatura | Sensor NTC do motor, em °C | PWM filtrado + amplificador |
 | Sonda lambda | 0 a 1 V, fixa ou oscilando rico/pobre | PWM filtrado |
 | OBD-II por CAN | **Lê** da ECU o que ela está "vendo" (rpm, TPS, MAP, temperatura, sonda, bateria) | Controlador CAN do ESP32 + SN65HVD230 |
+| Relés | **Liga** o pós-chave (15) da ECU e uma carga auxiliar pela tela | 2 relés 12 V com transistor |
+| Potenciômetros | Controle **físico** de rotação, TPS e MAP, sem precisar da tela | 3 potenciômetros no ADC do ESP32 |
 | OBD-II por linha K | Mesma leitura em carros com ISO 9141-2 ou KWP2000 (muitos nacionais mais antigos), pino 7 do OBD | UART do ESP32 + L9637D |
 
 Com a leitura OBD-II dá para comparar, na própria tela, o valor **simulado** com o valor **lido pela ECU**. Exemplo: simulando 3000 rpm, a ECU deve informar cerca de 3000. Se informar 0, ela não está sincronizando a roda fônica.
@@ -37,7 +39,7 @@ Há também um **painel web** opcional: o ESP32 cria uma rede Wi-Fi e você cont
 
 | Parte | Situação |
 |---|---|
-| Firmware (roda fônica, sensores, tela, web, CAN, linha K) | ✍️ Escrito, sintaxe verificada, **não compilado**. Lógica da linha K testada no PC com uma ECU simulada |
+| Firmware (roda fônica, sensores, tela, web, CAN, linha K, relés, potenciômetros) | ✍️ Escrito, sintaxe verificada, **não compilado**. Lógica da linha K testada no PC com uma ECU simulada |
 | Esquema para montar em protoboard (`ESQUEMA.md`) | ✍️ Escrito, **não montado** |
 | PCB (`pcb/`) | ✍️ Desenhada no KiCad, DRC sem erros, **não fabricada** |
 | Teste com ECU real | ❌ Ainda não feito |
@@ -85,7 +87,7 @@ ecu-simulador/
 
 - ESP32 DevKit V1 (ESP32-WROOM-32). Precisa ser o ESP32 "clássico": S2, S3 e C3 não têm os DACs usados.
 - Tela 2.8" SPI ILI9341 320x240 com touch XPT2046.
-- LM324, 2 transistores BC337, transceptor CAN SN65HVD230, transceptor de linha K L9637D, resistores, capacitores e zeners.
+- LM324, 4 transistores BC337, transceptor CAN SN65HVD230, transceptor de linha K L9637D, 2 relés 12 V, 3 potenciômetros de 10 kΩ, resistores, capacitores, diodos e zeners.
 - Fonte de bancada 12 V, de preferência **com limite de corrente**.
 
 A lista completa está no [ESQUEMA.md](ESQUEMA.md) (protoboard) e em [`pcb/out/BOM_completa.csv`](pcb/out/BOM_completa.csv) (placa).

@@ -6,8 +6,10 @@ PCB = sys.argv[1]
 # Alterações feitas depois do roteamento salvo no .ses (v1.1: linha K):
 # nets renomeadas (nome antigo no .ses -> nome novo) e componentes novos,
 # cujas colisões são removidas e cujas ligações são completadas por maze_route.py.
-NET_RENAME = {"IO35": "K_RX", "IO13": "K_TX"}
-NEW_REFS = ["U4", "C10", "C11", "R23", "JP4"]
+NET_RENAME = {"IO35": "K_RX", "IO13": "K_TX", "IO34": "POT_RPM", "IO36": "POT_TPS", "IO39": "POT_MAP",
+              "IO14": "RLAUX_IN", "IO12": "RL15_IN"}
+NEW_REFS = ["U4", "C10", "C11", "R23", "JP4", "H1", "H2", "RV1", "RV2", "RV3", "C12", "C13", "C14",
+            "J5", "J6", "R24", "R25", "R26", "R27", "Q3", "Q4", "D6", "D7", "K1", "K2"]
 PASSES = sys.argv[2] if len(sys.argv) > 2 else "40"
 base = os.path.splitext(PCB)[0]
 dsn, ses = base + ".dsn", base + ".ses"
@@ -150,11 +152,13 @@ def segdist(p, a, c):
     return math.hypot(px - (ax + tt * dx), py - (ay + tt * dy))
 nst = 0
 VR = mm(0.4)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import design as D
 for gx in range(4, 108, 4):
-    for gy in range(4, 78, 4):
+    for gy in range(int(D.BOARD_TOP) + 4, 78, 4):
         x, y = 100.0 + gx, 50.0 + gy
         p = pcbnew.VECTOR2I(mm(x), mm(y))
-        if gx < 3 or gx > 107 or gy < 3 or gy > 77: continue
+        if gx < 3 or gx > 107 or gy < D.BOARD_TOP + 3 or gy > 77: continue
         if 7.0 <= gx <= 36.5 and 28.5 <= gy <= 38.0: continue  # antena
         if any(math.hypot(p.x - h.x, p.y - h.y) < mm(5.0) for h in holes): continue
         if any(bx.Contains(p) for bx in fps_bb): continue

@@ -1,7 +1,51 @@
 ** Drc report for ecu-simulador-pcb.kicad_pcb **
-** Created on 2026-12-10 14:48:30 **
+** Created on 2026-12-10 15:17:52 **
 
-** Found 12 DRC violations **
+** Found 18 DRC violations **
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(153.0400 mm, 26.3700 mm): Line on F.Silkscreen
+    @(156.3100 mm, 26.6300 mm): Reference 'R26'
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(165.2700 mm, 22.4400 mm): Reference 'Q3'
+    @(164.4600 mm, 21.8600 mm): Reference 'J5'
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(165.2700 mm, 26.0000 mm): Arc on F.Silkscreen
+    @(167.5000 mm, 27.7000 mm): Footprint Text 'K' of D6
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(181.3100 mm, 26.6300 mm): Reference 'R27'
+    @(178.0400 mm, 26.3700 mm): Line on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(190.2700 mm, 22.4400 mm): Reference 'Q4'
+    @(189.9200 mm, 21.8600 mm): Reference 'J6'
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(192.5000 mm, 27.7000 mm): Footprint Text 'K' of D7
+    @(190.2700 mm, 26.0000 mm): Arc on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(197.9000 mm, 109.8100 mm): Reference 'R23'
+    @(198.9400 mm, 109.4600 mm): Reference 'J1'
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(199.2700 mm, 113.0800 mm): Line on F.Silkscreen
+    @(198.9400 mm, 109.4600 mm): Reference 'J1'
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(173.4000 mm, 118.6000 mm): PCB Text 'MAP' on F.Silkscreen
+    @(173.4000 mm, 118.7400 mm): Reference 'J2'
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(193.7200 mm, 118.6000 mm): PCB Text '+12V' on F.Silkscreen
+    @(193.1700 mm, 118.3700 mm): Line on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(193.7200 mm, 118.6000 mm): PCB Text '+12V' on F.Silkscreen
+    @(193.1700 mm, 115.7700 mm): Line on F.Silkscreen
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; Severity: warning
     @(192.8500 mm, 115.8000 mm): PCB Text 'JP4 K' on F.Silkscreen
@@ -12,32 +56,12 @@
     @(193.1700 mm, 114.5000 mm): Line on F.Silkscreen
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; Severity: warning
-    @(193.7200 mm, 118.6000 mm): PCB Text '+12V' on F.Silkscreen
-    @(193.1700 mm, 118.3700 mm): Line on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; Severity: warning
-    @(193.1700 mm, 115.7700 mm): Line on F.Silkscreen
-    @(193.7200 mm, 118.6000 mm): PCB Text '+12V' on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; Severity: warning
-    @(198.9400 mm, 109.4600 mm): Reference 'J1'
-    @(199.2700 mm, 113.0800 mm): Line on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; Severity: warning
-    @(198.9400 mm, 109.4600 mm): Reference 'J1'
-    @(197.9000 mm, 109.8100 mm): Reference 'R23'
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; Severity: warning
     @(186.3800 mm, 106.3700 mm): Line on F.Silkscreen
     @(191.0000 mm, 106.6000 mm): Reference 'U4'
 [silk_overlap]: Silkscreen overlap
     Rule: board setup constraints silk; Severity: warning
     @(191.6200 mm, 106.0550 mm): Line on F.Silkscreen
     @(191.0000 mm, 106.6000 mm): Reference 'U4'
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; Severity: warning
-    @(173.4000 mm, 118.6000 mm): PCB Text 'MAP' on F.Silkscreen
-    @(173.4000 mm, 118.7400 mm): Reference 'J2'
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; Severity: warning
     @(152.0000 mm, 57.9000 mm): PCB Text '3V3' on F.Silkscreen
@@ -46,7 +70,7 @@
     @(189.0000 mm, 112.0000 mm): Reference 'C11'
 [silk_edge_clearance]: Silkscreen clipped by board edge
     Rule: board setup constraints silk; Severity: warning
-    @(210.0000 mm, 53.0000 mm): Line on Edge.Cuts
+    @(210.0000 mm, 13.0000 mm): Line on Edge.Cuts
     @(209.3600 mm, 114.8400 mm): Line on F.Silkscreen
 
 ** Found 0 unconnected pads **

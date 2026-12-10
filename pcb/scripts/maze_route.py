@@ -14,7 +14,8 @@ G = 0.2           # passo da grade (mm)
 CLR = 0.25        # folga usada pelo roteador (mm), acima da regra de 0,2 mm
 EDGE = 0.5        # folga até a borda (mm)
 VIA_D, VIA_DR = 0.8, 0.4
-WIDTH = {"+12V": 0.8, "VIN_12V": 0.8, "+5V": 0.8, "+3V3": 0.5}
+WIDTH = {"+12V": 0.8, "VIN_12V": 0.8, "+5V": 0.8, "+3V3": 0.5, "OUT_15": 0.8,
+         "AUX_C": 1.5, "AUX_NA": 1.5, "AUX_NF": 1.5}
 SIG_W = 0.3
 VIA_COST = 12.0
 LAYERS = (pcbnew.F_Cu, pcbnew.B_Cu)
@@ -73,7 +74,7 @@ class Router:
         self.items = []   # (netcode, layer_index, kind, geom, halfwidth)
         shape = (2, self.g.nx, self.g.ny)
         self.blk_w = {}   # largura -> contagem total por célula
-        self.widths = sorted(set(list(WIDTH.values()) + [SIG_W, 0.4, 0.5]))
+        self.widths = sorted(set(list(WIDTH.values()) + [SIG_W, 0.4, 0.5, 1.0]))
         self.tot = {w: np.zeros(shape, np.int32) for w in self.widths}
         self.totv = np.zeros(shape, np.int32)
         self.pernet = {}  # (netcode, w) -> array ; 'v' para vias
@@ -124,7 +125,7 @@ class Router:
         net = p.GetNetCode()
         hole = p.GetDrillSize().x > 0
         # pads de GND ligam pelos planos: deixa espaço para os raios do alívio térmico
-        gx = 0.5 if p.GetNetname() == "GND" else 0.0
+        gx = 0.3 if p.GetNetname() == "GND" else 0.0
         l, t, r, bt = l - gx, t - gx, r + gx, bt + gx
         for li, L in enumerate(LAYERS):
             if not p.IsOnLayer(L) and not hole:
@@ -331,15 +332,29 @@ def complete(b, skip=("GND",), log=print):
             if any(p.GetDrillSize().x == 0 for p in (pa, pb)):
                 w = min(w, 0.4)   # pad SMD estreito: trilha mais fina
             def ends(p):
+                """Células dentro do próprio pad (o caminho pode sair de qualquer ponto dele)."""
                 x, y = tomm(p.GetPosition().x), tomm(p.GetPosition().y)
-                i, j = r.g.cell(x, y)
+                bb = p.GetBoundingBox()
+                l, t, rr, bt = tomm(bb.GetLeft()), tomm(bb.GetTop()), tomm(bb.GetRight()), tomm(bb.GetBottom())
+                m = min(w / 2, (rr - l) / 2 - 0.05, (bt - t) / 2 - 0.05)
+                i0, j0 = r.g.cell(l + m, t + m); i1, j1 = r.g.cell(rr - m, bt - m)
+                cells = {r.g.cell(x, y)}
+                for i in range(i0, i1 + 1):
+                    for j in range(j0, j1 + 1):
+                        cx, cy = r.g.pos(i, j)
+                        if p.GetShape() in (pcbnew.PAD_SHAPE_CIRCLE, pcbnew.PAD_SHAPE_OVAL):
+                            ok = math.hypot(cx - x, cy - y) <= min(rr - l, bt - t) / 2 - m + 1e-6
+                        else:
+                            ok = l + m - 1e-6 <= cx <= rr - m + 1e-6 and t + m - 1e-6 <= cy <= bt - m + 1e-6
+                        if ok:
+                            cells.add((i, j))
                 ls = [li for li, L in enumerate(LAYERS) if p.IsOnLayer(L)]
-                return [(l, i, j) for l in ls], (x, y)
+                return [(lay, i, j) for lay in ls for (i, j) in cells], (x, y)
             sa, pa_xy = ends(pa)
             sb, pb_xy = ends(pb)
             path = r.astar(code, w, sa, sb)
             if path is None and w > SIG_W:
-                w = 0.5 if w > 0.5 else SIG_W
+                w = 1.0 if w > 1.0 else (0.5 if w > 0.5 else SIG_W)
                 path = r.astar(code, w, sa, sb)
             if path is None:
                 log("NÃO ROTEADO: %s %s-%s" % (name, pa.GetParent().GetReference() + "." + pa.GetNumber(), pb.GetParent().GetReference() + "." + pb.GetNumber()))

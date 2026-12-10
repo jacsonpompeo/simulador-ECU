@@ -3,6 +3,7 @@
 //  - Roda fonica (CKP) 60-2 / 36-1 + sensor de fase (CMP)
 //  - TPS, MAP, temperatura (CLT) e sonda lambda (O2)
 //  - Scanner OBD-II por CAN ou linha K (ISO 9141-2 / KWP2000)
+//  - Potenciometros fisicos (RPM, TPS, MAP) e reles (pos-chave 15 e auxiliar)
 // =====================================================================
 #include <Arduino.h>
 #include <WiFi.h>
@@ -47,6 +48,10 @@ struct Settings {
   float    o2mV      = 450;
   bool     o2Osc     = false;   // oscila rico/pobre
   float    o2Hz      = 1.0;
+  // entradas e saidas fisicas
+  bool     pots      = false;   // potenciometros mandam em RPM, TPS e MAP
+  bool     relay15   = false;   // K1: pos-chave (15) da ECU
+  bool     relayAux  = false;   // K2: saida auxiliar
 };
 static Settings S;
 static float sweepDir = 1;
@@ -215,6 +220,46 @@ static void applyChanges(bool rebuild, bool rpmChange) {
 }
 
 #include "obd.h"
+
+// ------------------------- Reles e potenciometros ---------------------
+#if ENABLE_RELAYS
+static void applyRelays() {
+  digitalWrite(PIN_RELAY_15, S.relay15 ? HIGH : LOW);
+  digitalWrite(PIN_RELAY_AUX, S.relayAux ? HIGH : LOW);
+}
+#endif
+
+#if ENABLE_POTS
+// Posicao 0..1 de cada potenciometro (media + filtro, para nao "tremer")
+static float potPos[3] = {0, 0, 0};
+static const int POT_PINS[3] = {PIN_POT_RPM, PIN_POT_TPS, PIN_POT_MAP};
+
+static float potRead(int pin) {
+  uint32_t acc = 0;
+  for (int i = 0; i < 8; i++) acc += analogRead(pin);
+  float v = acc / 8.0f / 4095.0f;
+  v = (v - POT_DEADBAND) / (1.0f - 2 * POT_DEADBAND);
+  return clampf(v, 0, 1);
+}
+
+static float potRpm() { float r = potPos[0] * POT_RPM_MAX; return r < POT_RPM_MIN_ON ? 0 : roundf(r / 10) * 10; }
+static float potTps() { return roundf(potPos[1] * 200) / 2; }        // passos de 0,5 %
+static float potMap() { return roundf((POT_MAP_MIN + potPos[2] * (POT_MAP_MAX - POT_MAP_MIN)) * 2) / 2; }
+
+static void updatePots() {
+  for (int i = 0; i < 3; i++) potPos[i] += (potRead(POT_PINS[i]) - potPos[i]) * 0.3f;
+  if (!S.pots) return;
+  bool rpmChange = false;
+  float r = potRpm();
+  if (r != S.rpm) { S.rpm = r; rpmChange = true; }
+  S.sweep = false;
+  S.running = S.rpm > 0;
+  S.tpsPct = potTps();
+  S.mapKpa = potMap();
+  if (rpmChange) applyRpm();
+}
+#endif
+
 #include "ui.h"
 
 // ------------------------- Servidor web -------------------------------
@@ -251,6 +296,16 @@ static String stateJson() {
   j += ",\"rClt\":";      j += String(cltOhms(), 0);
   j += ",\"vO2\":";       j += String(o2Volts(), 3);
   j += ",\"cycles\":";    j += revCount;
+#if ENABLE_RELAYS
+  j += ",\"relay15\":";   j += S.relay15 ? "true" : "false";
+  j += ",\"relayAux\":";  j += S.relayAux ? "true" : "false";
+#endif
+#if ENABLE_POTS
+  j += ",\"pots\":";      j += S.pots ? "true" : "false";
+  j += ",\"potRpm\":";    j += String(potRpm(), 0);
+  j += ",\"potTps\":";    j += String(potTps(), 1);
+  j += ",\"potMap\":";    j += String(potMap(), 1);
+#endif
 #if ENABLE_OBD
   uint32_t ctx, crx, cto;
   obdCounters(ctx, crx, cto);
@@ -315,6 +370,13 @@ static void handleSet() {
     else if (k == "o2mV")      { S.o2mV = clampf(v.toFloat(), 0, 1000); }
     else if (k == "o2Osc")     { S.o2Osc = argBool(v); }
     else if (k == "o2Hz")      { S.o2Hz = clampf(v.toFloat(), 0.1f, 10); }
+#if ENABLE_RELAYS
+    else if (k == "relay15")   { S.relay15 = argBool(v); applyRelays(); }
+    else if (k == "relayAux")  { S.relayAux = argBool(v); applyRelays(); }
+#endif
+#if ENABLE_POTS
+    else if (k == "pots")      { S.pots = argBool(v); rpmChange = true; }
+#endif
 #if ENABLE_OBD
     else if (k == "obdOn" || k == "canOn") { obdSetEnabled(argBool(v)); }
     else if (k == "obdBus")    { obdSetBus(v == "K" || v == "1"); }
@@ -334,7 +396,17 @@ static void handleSet() {
 
 // ------------------------- Setup / loop -------------------------------
 void setup() {
+#if ENABLE_RELAYS
+  pinMode(PIN_RELAY_15, OUTPUT);     // reles desligados desde o inicio
+  pinMode(PIN_RELAY_AUX, OUTPUT);
+  applyRelays();
+#endif
   Serial.begin(115200);
+#if ENABLE_POTS
+  analogReadResolution(12);
+  analogSetAttenuation(ADC_11db);    // faixa ate ~3,1 V
+  for (int i = 0; i < 3; i++) potPos[i] = potRead(POT_PINS[i]);
+#endif
   pinMode(PIN_CKP, OUTPUT);
   pinMode(PIN_CMP, OUTPUT);
   pwmInit(PIN_CLT, 0);
@@ -387,6 +459,9 @@ void loop() {
   if (now - last >= 20) {
     float dt = (now - last) / 1000.0f;
     last = now;
+#if ENABLE_POTS
+    updatePots();
+#endif
     if (S.sweep && S.running) {
       float lo = min(S.sweepMin, S.sweepMax), hi = max(S.sweepMin, S.sweepMax);
       S.rpm += sweepDir * S.sweepRate * dt;

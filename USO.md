@@ -64,11 +64,21 @@ Para refazer: aba **AJUSTES > CALIBRAR TOQUE**, ou ligue o ESP32 com o dedo na t
 - O status mostra "ECU OK", "iniciando" (linha K fazendo o init, uns 2,5 s) ou "sem resposta".
 - Sem resposta no CAN: confira CAN-H/CAN-L invertidos, a terminação de 120 Ω (ver `ESQUEMA.md`), a velocidade e se a ECU está com pós-chave ligado.
 - Sem resposta na linha K: confira o fio no pino 7, o jumper JP4 (pull-up 510 Ω) fechado, os 12 V chegando no L9637D e o pós-chave. Se a ECU for conhecida, escolha o protocolo certo em vez de AUTO.
+
+**Aba E/S (relés e potenciômetros)**
+
+- **POS-CHAVE 15**: liga o relé K1, que coloca +12 V no borne **15** da placa. Ligue esse borne na entrada de pós-chave (linha 15) da ECU para "ligar a chave" pela tela.
+- **AUX**: liga o relé K2, um contato seco (borne **NA / C / NF**) para uma carga externa, como bomba, ventoinha ou lâmpada de teste. O relé aguenta 10 A, mas as trilhas da placa foram feitas para uns 3 A.
+- Os dois relés começam **desligados** sempre que o simulador liga.
+- **POTENCIOM.: ON/OFF**: com ON, os três potenciômetros da placa mandam na **rotação** (0 a 8000 rpm; no começo do curso o motor fica parado), na **TPS** (0 a 100 %) e no **MAP** (20 a 105 kPa). Os botões da tela e do painel web para esses três valores ficam sem efeito enquanto estiver em ON. Com OFF, vale a tela/web.
+- A linha "POT" mostra o que cada potenciômetro está marcando, mesmo com ele desligado, para você posicionar antes de ligar.
 - Útil para conferir se a ECU está lendo o sinal certo. Exemplo: simulando 3000 rpm, ela deve informar cerca de 3000. Se a ECU não sincronizar a roda fônica, informa 0.
 
 ## 4. Painel web (opcional)
 
 Com `ENABLE_WEB 1` em `config.h`, conecte o celular na rede **ECU-SIM** (senha `ecusim123`) e abra **http://192.168.4.1**. Tela e painel controlam os mesmos valores. Para desligar o Wi-Fi, use `ENABLE_WEB 0`. O painel também mostra os dados lidos por OBD (CAN ou linha K) e permite trocar o barramento e o protocolo.
+
+Faixas e pinos dos potenciômetros e dos relés ficam em `src/config.h` (`POT_RPM_MAX`, `POT_MAP_MIN`, `POT_MAP_MAX`, `PIN_RELAY_15`...).
 
 ## 5. Ajustes para a sua ECU (`src/config.h`)
 
