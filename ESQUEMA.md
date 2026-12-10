@@ -17,6 +17,10 @@
 | 1 | Fonte de bancada 12 V (2 A ou mais) | Alimenta simulador e ECU |
 | 1 | Módulo transceptor CAN SN65HVD230 (ou 231/232/233) | 3,3 V, mesmo chip do exemplo how2electronics |
 | 1 | Resistor 120 Ω + jumper | Terminação do barramento CAN (ver seção 9) |
+| 1 | Transceptor de linha K L9637D (SOIC-8, use adaptador SO-8/DIP na protoboard) | Leitura OBD-II em carros com ISO 9141-2 / KWP2000 (ver seção 10) |
+| 1 | Resistor 510 Ω 0,5 W + jumper, 2 capacitores 100 nF | Pull-up e desacoplamento da linha K |
+| 2 | Relé 12 V SRD-12VDC-SL-C + BC337 + 1N4148 + resistores 1 kΩ e 10 kΩ | Pós-chave (15) da ECU e saída auxiliar (ver seção 11) |
+| 3 | Potenciômetro 10 kΩ linear + capacitor 100 nF | Controle físico de RPM, TPS e MAP (ver seção 11) |
 
 ## 2. Pinos usados no ESP32
 
@@ -37,6 +41,13 @@
 | **33** | **Sonda lambda – PWM** |
 | **22** | **CAN TX → pino D/TXD do transceptor** |
 | **32** | **CAN RX ← pino R/RXD do transceptor** |
+| **13** | **Linha K TX → pino TX (4) do L9637D** |
+| **35** | **Linha K RX ← pino RX (1) do L9637D** |
+| **12** | **Relé K1 (pós-chave 15)** – precisa ficar em 0 ao ligar, o resistor de 10 kΩ da base garante |
+| **14** | **Relé K2 (auxiliar)** |
+| **34** | **Potenciômetro de rotação** (ADC) |
+| **36 (VP)** | **Potenciômetro da TPS** (ADC) |
+| **39 (VN)** | **Potenciômetro do MAP** (ADC) |
 
 Para trocar pinos, edite `src/config.h` (sinais) e `platformio.ini` (tela).
 
@@ -166,3 +177,65 @@ Com tudo desligado, meça a resistência entre CAN-H e CAN-L:
 Muitos módulos SN65HVD230 já trazem um resistor de 120 Ω soldado (R2). No carro, retire-o (como no artigo), porque o veículo já tem a terminação.
 
 O simulador manda pedidos OBD-II modo 01 no ID 0x7DF e lê as respostas da ECU nos IDs 0x7E8 a 0x7EF, a 500 kbps (ou 250 kbps).
+
+## 10. Linha K / OBD-II (ISO 9141-2 e KWP2000)
+
+Muitos carros nacionais mais antigos (e várias ECUs de injeção da linha 2000 a 2010) não têm OBD-II em CAN: usam a **linha K**, um único fio no **pino 7** do conector OBD, a 10400 bps. O simulador lê os mesmos dados que no CAN, só escolhendo **LINHA K** na aba OBD.
+
+Transceptor **L9637D** (STMicroelectronics). Ele é alimentado em 3,3 V do lado do ESP32 (o pino VCC aceita de 3 a 7 V), então RX e TX já saem no nível certo, sem divisor:
+
+```
+ESP32 3V3 ──┬──► VCC  (pino 3) do L9637D
+          100nF
+ESP32 GND ──┴──► GND  (pino 5)
++12 V ───┬─────► VS   (pino 7)
+       100nF
+ESP32 GPIO13 ──► TX   (pino 4)
+ESP32 GPIO35 ◄── RX   (pino 1)
+GND ───────────► LI   (pino 8)   (linha L não usada; LO, pino 2, fica sem ligação)
+                 K    (pino 6) ──┬──────────────► Linha K da ECU (OBD pino 7)
++12 V ── 510 Ω ── jumper (JP4) ──┘
+```
+
+- **Pull-up de 510 Ω (JP4):** é o resistor que o scanner coloca na linha K pela norma ISO 9141. Deixe o jumper **fechado** na bancada. Se a ECU já tiver pull-up forte e a comunicação falhar, teste com ele aberto.
+- **Eco:** o L9637D devolve no RX tudo o que o ESP32 envia. O firmware descarta esse eco automaticamente.
+- **GPIO35** é só de entrada (serve bem para RX). **GPIO13** fica livre na placa e também aparece na barra de expansão como KTX (o 35 como KRX), útil para ligar um analisador lógico.
+
+Protocolos (escolhidos na tela, botão ao lado de LINHA K, ou no painel web):
+
+| Opção | O que faz |
+|---|---|
+| **AUTO** | Tenta o init de 5 baud; se a ECU não responder, tenta o init rápido, alternando a cada 3 s |
+| **9141-2** | Init de 5 baud (endereço 0x33) e pedidos `68 6A F1 01 PID` |
+| **KWP 5bd** | KWP2000 com init de 5 baud e pedidos `C2 33 F1 01 PID` |
+| **KWP rap** | KWP2000 com init rápido (25 ms em 0 + StartCommunication `C1 33 F1 81`) |
+
+No modo AUTO, depois do init de 5 baud o firmware usa os "key bytes" da ECU para escolher entre ISO 9141-2 (KB2 = 08 ou 94) e KWP2000 (KB2 = 8F). O init de 5 baud demora uns 2,5 s, é normal o status ficar em "iniciando" nesse tempo.
+
+## 11. Relés e potenciômetros
+
+**Relés (K1 = pós-chave 15, K2 = auxiliar).** O ESP32 não aguenta a corrente da bobina, então cada relé é ligado por um transistor:
+
+```
+GPIO12 (K1) ou GPIO14 (K2) ──1kΩ──┬──► Base BC337
+                                  10kΩ
+                                  GND        Coletor ──┬── bobina do relé ──► +12 V
+                                             Emissor ─► GND     └── 1N4148 (catodo no +12 V)
+```
+
+- O **diodo 1N4148** em paralelo com a bobina (catodo no +12 V) é obrigatório: sem ele o pico de tensão ao desligar queima o transistor.
+- **K1**: comum ligado ao +12 V da entrada, contato NA no borne **15**. Ligue o borne 15 na entrada de pós-chave da ECU. Assim dá para desligar e ligar a "chave" pela tela, sem mexer em fios.
+- **K2**: contato seco, os três terminais (NA, C, NF) vão para o borne. Exemplo para uma bomba: +12 V no C e a bomba no NA.
+- O resistor de 10 kΩ na base mantém os relés desligados enquanto o ESP32 liga. No GPIO12 ele é importante também porque esse pino precisa estar em 0 no boot.
+
+**Potenciômetros (RPM, TPS, MAP).** Três potenciômetros de 10 kΩ linear, com as pontas em 3,3 V e GND e o cursor no pino do ESP32, mais 100 nF do cursor para o GND para filtrar ruído:
+
+```
+3V3 ──┐
+     10k ◄── cursor ──┬──► GPIO34 (RPM) / GPIO36 (TPS) / GPIO39 (MAP)
+GND ──┘             100nF
+                     GND
+```
+
+Use só os pinos 32 a 39 para ler potenciômetros: os outros pinos de ADC (ADC2) deixam de funcionar quando o Wi-Fi está ligado. Na tela, aba **E/S**, ligue **POTENCIOM.** para que eles passem a mandar nesses valores.
+

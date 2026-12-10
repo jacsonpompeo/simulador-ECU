@@ -1,13 +1,15 @@
 #!/bin/bash
-# Gera tudo a partir de design.py. Uso: gen/build.sh   (NOROUTE=1 reaproveita o .ses existente)
+# Gera esquemático, netlist, placa e roteamento a partir de scripts/design.py.
+# Uso (de dentro de pcb/):  scripts/build.sh      (NOROUTE=1 reaproveita o .ses existente)
+# Precisa de KiCad 7 (kicad-cli + módulo Python pcbnew) e Freerouting em /opt/fr/freerouting.jar
 set -e
 cd "$(dirname "$0")/.."
 P=ecu-simulador-pcb
 export KICAD7_FOOTPRINT_DIR=/usr/share/kicad/footprints
-python3 gen/esp_fp.py $P >/dev/null
-python3 gen/gen_pro.py $P >/dev/null
-python3 gen/gen_sch.py $P
-kicad-cli sch export netlist -o $P/$P.net $P/$P.kicad_sch >/dev/null
-/usr/bin/python3 gen/gen_pcb.py $P $P/$P.net
-cd $P && /usr/bin/python3 ../gen/route.py $P.kicad_pcb > /tmp/route.log 2>&1 || { tail -5 /tmp/route.log; exit 1; }
+python3 scripts/esp_fp.py . >/dev/null
+python3 scripts/gen_pro.py . >/dev/null
+python3 scripts/gen_sch.py .
+kicad-cli sch export netlist -o /tmp/$P.net $P.kicad_sch >/dev/null
+/usr/bin/python3 scripts/gen_pcb.py . /tmp/$P.net
+/usr/bin/python3 scripts/route.py $P.kicad_pcb > /tmp/route.log 2>&1 || { tail -5 /tmp/route.log; exit 1; }
 grep -E "importado|costura|^\*\* Found" /tmp/route.log

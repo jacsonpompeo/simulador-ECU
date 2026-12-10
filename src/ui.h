@@ -33,7 +33,18 @@ struct Widget {
   uint16_t ccache;             // ultima cor desenhada
 };
 
-static int page = 0;           // 0 MOTOR, 1 SENSORES, 2 AJUSTES, 3 CAN
+// Paginas: MOTOR, SENSORES, AJUSTES, OBD (CAN / linha K), E/S (reles e potenciometros)
+enum { PG_MOTOR, PG_SENS, PG_CFG,
+#if ENABLE_OBD
+       PG_OBD,
+#endif
+#if ENABLE_IO
+       PG_IO,
+#endif
+       PG_COUNT };
+#define TAB_W (320 / PG_COUNT)
+#define TAB(n) ((n) * TAB_W)
+static int page = 0;
 static bool needFull = true;
 static float accel = 1;        // multiplicador do passo ao segurar
 
@@ -50,19 +61,24 @@ static void bump(float& v, float step, float lo, float hi, bool rebuild, bool rp
 static void setPage(int p) { if (p != page) { page = p; needFull = true; } }
 
 // ---------- barra de abas (comum) ----------
+#define TABW(n, label) {(int16_t)TAB(n), 0, (int16_t)(TAB_W - 1), 36, K_BTN, 2, false, []() -> String { return String(label); }, \
+  []{ return (uint16_t)(page == n ? C_ACCENT : C_BTN); }, []{ setPage(n); }}
 static Widget TABS[] = {
-  {0,   0, 79, 36, K_BTN, 2, false, []() -> String { return String("MOTOR"); },   []{ return (uint16_t)(page == 0 ? C_ACCENT : C_BTN); }, []{ setPage(0); }},
-  {80,  0, 79, 36, K_BTN, 2, false, []() -> String { return String("SENSOR"); },  []{ return (uint16_t)(page == 1 ? C_ACCENT : C_BTN); }, []{ setPage(1); }},
-  {160, 0, 79, 36, K_BTN, 2, false, []() -> String { return String("AJUSTES"); }, []{ return (uint16_t)(page == 2 ? C_ACCENT : C_BTN); }, []{ setPage(2); }},
-#if ENABLE_CAN
-  {240, 0, 80, 36, K_BTN, 2, false, []() -> String { return String("CAN"); },     []{ return (uint16_t)(page == 3 ? C_ACCENT : C_BTN); }, []{ setPage(3); }},
+  TABW(PG_MOTOR, "MOTOR"),
+  TABW(PG_SENS, "SENSOR"),
+  TABW(PG_CFG, "AJUSTES"),
+#if ENABLE_OBD
+  TABW(PG_OBD, "OBD"),
+#endif
+#if ENABLE_IO
+  TABW(PG_IO, "E/S"),
 #endif
 };
 
 // ---------- pagina MOTOR ----------
 static Widget P_MOTOR[] = {
   {4,   44, 210, 56, K_VAL, 7, false, []() -> String { return String((int)lroundf(S.rpm)); }, cBg, nullptr},
-  {4,  102, 210, 16, K_VAL, 2, false, []() -> String { return String("RPM   roda ") + WHEELS[S.wheel].name + (S.sweep ? "   VARRENDO" : ""); }, cBg, nullptr},
+  {4,  102, 210, 16, K_VAL, 2, false, []() -> String { return String("RPM   roda ") + WHEELS[S.wheel].name + (S.sweep ? "   VARRENDO" : "") + (S.pots ? "   POT" : ""); }, cBg, nullptr},
   {220, 44, 96, 72, K_BTN, 4, false, []() -> String { return String(S.running ? "PARAR" : "LIGAR"); },
       []{ return (uint16_t)(S.running ? C_OFF : C_ON); }, []{ S.running = !S.running; applyChanges(false, true); }},
   {4,   124, 75, 48, K_BTN, 4, true, []() -> String { return String("-1000"); }, cBtn, []{ S.sweep = false; bump(S.rpm, -1000, 0, 12000, false, true); }},
@@ -121,8 +137,8 @@ static Widget P_CFG[] = {
   {218, 220, 98, 20, K_BTN, 1, false, []() -> String { return String("CALIBRAR TOQUE"); }, cBtn, []{ runCalibration(); }},
 };
 
-// ---------- pagina CAN: valor simulado x valor que a ECU informa via OBD ----------
-#if ENABLE_CAN
+// ---------- pagina OBD: valor simulado x valor que a ECU informa (CAN ou linha K) ----------
+#if ENABLE_OBD
 static uint16_t cEcu(int i) { return obdFresh(i) ? (uint16_t)TFT_GREEN : (uint16_t)C_DIM; }
 #define CROW(y, label, simFn, idx, dec) \
   {4,   y, 70,  26, K_VAL, 4, false, []() -> String { return String(label); }, cBg, nullptr}, \
@@ -137,15 +153,35 @@ static Widget P_CAN[] = {
   CROW(114, "MAP",  []() -> String { return fmt(S.mapKpa, 0); }, OBD_MAP, 0),
   CROW(140, "TEMP", []() -> String { return fmt(S.cltC, 0); }, OBD_CLT, 0),
   CROW(166, "O2",   []() -> String { return fmt(o2Volts() * 1000, 0); }, OBD_O2, 0),
-  {4,   198, 100, 40, K_BTN, 2, false, []() -> String { return String(canOn ? "CAN: ON" : "CAN: OFF"); },
-      []{ return (uint16_t)(canOn ? C_ON : C_BTN); }, []{ canSetEnabled(!canOn); }},
-  {108, 198, 90, 40, K_BTN, 2, false, []() -> String { return String(canKbps) + " kbps"; }, cBtn,
-      []{ canSetKbps(canKbps == 500 ? 250 : 500); }},
-  {202, 198, 114, 40, K_VAL, 2, false, []() -> String {
-      if (!canOn) return String("desligado");
-      if (canLinkOk()) return String("ECU respondendo");
-      return String("sem resposta"); },
-    []{ return (uint16_t)(canLinkOk() ? TFT_GREEN : (canOn ? C_OFF : C_DIM)); }, nullptr},
+  // [liga/desliga] [barramento CAN/K] [velocidade CAN ou protocolo K] estado
+  {4,   198, 62, 40, K_BTN, 2, false, []() -> String { return String(obdOn ? "ON" : "OFF"); },
+      []{ return (uint16_t)(obdOn ? C_ON : C_BTN); }, []{ obdSetEnabled(!obdOn); }},
+  {70,  198, 70, 40, K_BTN, 2, false, []() -> String { return String(obdBus == BUS_K ? "LINHA K" : "CAN"); }, cBtn,
+      []{ obdSetBus(obdBus == BUS_K ? BUS_CAN : BUS_K); }},
+  {144, 198, 82, 40, K_BTN, 2, false, []() -> String { return obdOptText(); }, cBtn, []{ obdNextOpt(); }},
+  {230, 198, 86, 40, K_VAL, 2, false, []() -> String { return obdStatus(); },
+    []{ return (uint16_t)(obdLinkOk() ? TFT_GREEN : (obdOn ? C_OFF : C_DIM)); }, nullptr},
+};
+#endif
+
+// ---------- pagina E/S: reles e potenciometros ----------
+#if ENABLE_IO
+static Widget P_IO[] = {
+#if ENABLE_RELAYS
+  {4,   44, 154, 60, K_BTN, 2, false, []() -> String { return String(S.relay15 ? "POS-CHAVE 15: ON" : "POS-CHAVE 15: OFF"); },
+      []{ return (uint16_t)(S.relay15 ? C_ON : C_BTN); }, []{ S.relay15 = !S.relay15; applyRelays(); }},
+  {162, 44, 154, 60, K_BTN, 2, false, []() -> String { return String(S.relayAux ? "AUX: ON" : "AUX: OFF"); },
+      []{ return (uint16_t)(S.relayAux ? C_ON : C_BTN); }, []{ S.relayAux = !S.relayAux; applyRelays(); }},
+#endif
+#if ENABLE_POTS
+  {4,  112, 154, 50, K_BTN, 2, false, []() -> String { return String(S.pots ? "POTENCIOM.: ON" : "POTENCIOM.: OFF"); },
+      []{ return (uint16_t)(S.pots ? C_ON : C_BTN); }, []{ S.pots = !S.pots; applyChanges(false, true); }},
+  {162, 112, 154, 50, K_VAL, 1, false, []() -> String {
+      return String(S.pots ? "Controle fisico ativo" : "Valores pela tela / web"); }, []{ return (uint16_t)C_DIM; }, nullptr},
+  {4,  172, 312, 26, K_VAL, 2, false, []() -> String {
+      return "POT  RPM " + fmt(potRpm(), 0) + "   TPS " + fmt(potTps(), 1) + " %   MAP " + fmt(potMap(), 0) + " kPa"; }, cBg, nullptr},
+#endif
+  {4,  208, 312, 26, K_VAL, 1, false, []() -> String { return String("K1 = borne 15 (+12 V)   K2 = borne NA/C/NF"); }, []{ return (uint16_t)C_DIM; }, nullptr},
 };
 #endif
 
@@ -154,8 +190,11 @@ static Page PAGES[] = {
   {P_MOTOR, sizeof(P_MOTOR) / sizeof(Widget)},
   {P_SENS,  sizeof(P_SENS) / sizeof(Widget)},
   {P_CFG,   sizeof(P_CFG) / sizeof(Widget)},
-#if ENABLE_CAN
+#if ENABLE_OBD
   {P_CAN,   sizeof(P_CAN) / sizeof(Widget)},
+#endif
+#if ENABLE_IO
+  {P_IO,    sizeof(P_IO) / sizeof(Widget)},
 #endif
 };
 

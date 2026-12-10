@@ -49,7 +49,14 @@
 #define PWM_FREQ          20000
 #define PWM_BITS          10
 
-// ---------- CAN / OBD-II (le os dados da ECU como um scanner) ----------
+// ---------- OBD-II (le os dados da ECU como um scanner) ----------
+// Dois barramentos, um de cada vez (escolha na aba OBD da tela ou no painel web):
+//  - CAN (ISO 15765-4): carros mais novos
+//  - Linha K (ISO 9141-2 / KWP2000 ISO 14230-4): muitos carros nacionais mais antigos
+#define OBD_DEFAULT_BUS   0     // 0 = CAN, 1 = linha K
+#define OBD_PERIOD_MS     100   // intervalo entre pedidos de PID (CAN)
+
+// ---------- CAN ----------
 // Transceptor 3,3 V SN65HVD230/231/232/233. Baseado no exemplo
 // how2electronics "ESP32 CAN Bus OBD-II Scanner" (TWAI nativo do ESP32).
 #define ENABLE_CAN        1
@@ -57,5 +64,40 @@
 #define PIN_CAN_RX        32   // <- pino R (RXD) do transceptor
 #define CAN_DEFAULT_KBPS  500  // 500 ou 250
 #define OBD_REQ_ID        0x7DF // requisicao funcional OBD-II
-#define OBD_PERIOD_MS     100   // intervalo entre pedidos de PID
 #define OBD_TIMEOUT_MS    80    // espera pela resposta
+
+// ---------- Linha K (pino 7 do conector OBD) ----------
+// Transceptor L9637D alimentado em 3,3 V, pull-up de 510 ohms para 12 V (JP4).
+// Usa a UART1 do ESP32 remapeada para os pinos abaixo (livres na placa).
+#define ENABLE_KLINE      1
+#define PIN_K_TX          13   // -> pino TX (4) do L9637D
+#define PIN_K_RX          35   // <- pino RX (1) do L9637D (GPIO so de entrada)
+#define K_BAUD            10400
+#define K_DEFAULT_PROTO   0    // 0 = automatico, 1 = ISO 9141-2, 2 = KWP2000 init 5 baud, 3 = KWP2000 init rapido
+#define K_P4_MS           6    // intervalo entre bytes enviados (ISO 9141: 5 a 20 ms)
+#define K_P3_MS           60   // espera minima entre resposta e novo pedido (>= 55 ms)
+#define K_P2_MS           150  // espera maxima pelo 1o byte da resposta
+#define K_GAP_MS          30   // silencio que encerra uma resposta
+
+#define ENABLE_OBD        (ENABLE_CAN || ENABLE_KLINE)
+
+// ---------- Potenciometros (controle fisico de RPM, TPS e MAP) ----------
+// Potenciometros de 10k entre 3,3 V e GND, cursor no pino (ADC1, funciona com Wi-Fi).
+// Ligue/desligue na aba E/S: ligado, os potenciometros mandam nesses valores.
+#define ENABLE_POTS       1
+#define PIN_POT_RPM       34
+#define PIN_POT_TPS       36   // VP
+#define PIN_POT_MAP       39   // VN
+#define POT_RPM_MAX       8000.0f // rpm com o potenciometro no fim
+#define POT_RPM_MIN_ON    200.0f  // abaixo disso o motor fica parado (0 rpm)
+#define POT_MAP_MIN       20.0f   // kPa no inicio do curso
+#define POT_MAP_MAX       105.0f  // kPa no fim do curso
+#define POT_DEADBAND      0.02f   // 2 % nas pontas do curso viram 0 % / 100 %
+
+// ---------- Reles (placa: K1 pos-chave 15, K2 auxiliar) ----------
+// Rele 12 V acionado por transistor BC337. Os dois comecam desligados.
+#define ENABLE_RELAYS     1
+#define PIN_RELAY_15      12   // K1: liga +12 V no borne "15" (pos-chave da ECU)
+#define PIN_RELAY_AUX     14   // K2: contato seco NA/C/NF (bomba, ventoinha...)
+
+#define ENABLE_IO         (ENABLE_POTS || ENABLE_RELAYS)

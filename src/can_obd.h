@@ -1,33 +1,15 @@
 #pragma once
 // =====================================================================
-//  CAN / OBD-II - o simulador atua como scanner e le os PIDs da ECU,
-//  para comparar o que foi simulado com o que a ECU "enxerga".
+//  CAN / OBD-II (ISO 15765-4) - o simulador atua como scanner e le os
+//  PIDs da ECU, para comparar o que foi simulado com o que a ECU "enxerga".
 //  Inspirado no exemplo how2electronics (ESP32 TWAI + SN65HVD233).
 //  Pedido: ID 0x7DF  [02 01 PID 55 55 55 55 55]
 //  Resposta: ID 0x7E8..0x7EF  [len 41 PID A B ...]
+//  A tabela de PIDs fica em obd_common.h; quem liga/desliga e obd.h.
 // =====================================================================
 #if ENABLE_CAN
 #include "driver/twai.h"
 
-struct ObdPid {
-  uint8_t pid;
-  const char* name;
-  const char* unit;
-  float value;
-  uint32_t stamp;   // millis() da ultima resposta (0 = nunca)
-};
-static ObdPid OBD[] = {
-  {0x0C, "RPM",   "rpm", 0, 0},
-  {0x11, "TPS",   "%",   0, 0},
-  {0x0B, "MAP",   "kPa", 0, 0},
-  {0x05, "TEMP",  "C",   0, 0},
-  {0x14, "SONDA", "mV",  0, 0},
-  {0x42, "BAT",   "V",   0, 0},
-};
-static const int NUM_OBD = sizeof(OBD) / sizeof(OBD[0]);
-enum { OBD_RPM, OBD_TPS, OBD_MAP, OBD_CLT, OBD_O2, OBD_BAT };
-
-static bool canOn = true;
 static bool canStarted = false;
 static int canKbps = CAN_DEFAULT_KBPS;
 static uint32_t canTx = 0, canRx = 0, canTimeouts = 0;
@@ -35,18 +17,6 @@ static uint32_t canLastRx = 0;
 static int obdIdx = 0;
 static bool obdWaiting = false;
 static uint32_t obdSentAt = 0, obdLastSend = 0;
-
-static float obdDecode(uint8_t pid, const uint8_t* d) {   // d[0]=A, d[1]=B
-  switch (pid) {
-    case 0x0C: return (d[0] * 256 + d[1]) / 4.0f;
-    case 0x11: return d[0] * 100.0f / 255.0f;
-    case 0x0B: return d[0];
-    case 0x05: return d[0] - 40.0f;
-    case 0x14: return d[0] * 5.0f;                 // A/200 V -> mV
-    case 0x42: return (d[0] * 256 + d[1]) / 1000.0f;
-  }
-  return 0;
-}
 
 static void canStop() {
   if (!canStarted) return;
@@ -73,9 +43,6 @@ static void canStart() {
   }
 }
 
-static void canSetEnabled(bool on) { canOn = on; if (on) canStart(); else canStop(); }
-static void canSetKbps(int k) { canKbps = (k == 250) ? 250 : 500; if (canOn) canStart(); }
-
 // Recuperacao automatica se o barramento entrar em bus-off (ex.: sem ECU / sem terminacao)
 static void canCheckBus() {
   twai_status_info_t st;
@@ -85,7 +52,7 @@ static void canCheckBus() {
 }
 
 static void canLoop() {
-  if (!canOn || !canStarted) return;
+  if (!canStarted) return;
   uint32_t now = millis();
 
   // 1) le tudo que chegou
@@ -94,13 +61,10 @@ static void canLoop() {
     canRx++;
     if (m.extd || m.identifier < 0x7E8 || m.identifier > 0x7EF || m.data_length_code < 4) continue;
     if (m.data[1] != 0x41) continue;                // resposta modo 01
-    for (int i = 0; i < NUM_OBD; i++) {
-      if (OBD[i].pid == m.data[2]) {
-        OBD[i].value = obdDecode(m.data[2], &m.data[3]);
-        OBD[i].stamp = now;
-        canLastRx = now;
-        if (obdWaiting && i == obdIdx) obdWaiting = false;
-      }
+    int i = obdStore(m.data[2], &m.data[3]);
+    if (i >= 0) {
+      canLastRx = now;
+      if (obdWaiting && i == obdIdx) obdWaiting = false;
     }
   }
 
@@ -122,10 +86,5 @@ static void canLoop() {
   }
 }
 
-static bool obdFresh(int i) { return OBD[i].stamp && millis() - OBD[i].stamp < 2000; }
-static bool canLinkOk() { return canOn && canLastRx && millis() - canLastRx < 2000; }
-
-static String obdText(int i, int dec) { return obdFresh(i) ? String(OBD[i].value, dec) : String("--"); }
-
-static void canBegin() { if (canOn) canStart(); }
+static bool canLinkOk() { return canStarted && canLastRx && millis() - canLastRx < 2000; }
 #endif

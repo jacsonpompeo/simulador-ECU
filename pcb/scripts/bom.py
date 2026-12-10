@@ -23,7 +23,7 @@ with open(os.path.join(OUT, "BOM_completa.csv"), "w", newline="") as f:
     for (val, fp, mpn), refs in groups.items():
         w.writerow([len(refs), " ".join(refs), val, mpn, fp])
     w.writerow([2, "(A1)", "Barra fêmea 1x15 2,54 mm", "Soquete do ESP32", "-"])
-    w.writerow([3, "(JP1-JP3)", "Jumper 2,54 mm", "Jumpers de configuração", "-"])
+    w.writerow([4, "(JP1-JP4)", "Jumper 2,54 mm", "Jumpers de configuração", "-"])
     w.writerow([4, "H1-H4", "Espaçador M3 + parafusos", "Fixação", "-"])
 # CPL no formato JLCPCB
 rows = list(csv.DictReader(open(os.path.join(OUT, "pos.csv"))))

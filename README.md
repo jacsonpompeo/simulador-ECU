@@ -26,7 +26,10 @@ Este simulador faz isso com um **ESP32** e uma **tela touch**:
 | MAP | Pressão do coletor, em kPa | DAC + amplificador |
 | Temperatura | Sensor NTC do motor, em °C | PWM filtrado + amplificador |
 | Sonda lambda | 0 a 1 V, fixa ou oscilando rico/pobre | PWM filtrado |
-| CAN / OBD-II | **Lê** da ECU o que ela está "vendo" (rpm, TPS, MAP, temperatura, sonda, bateria) | Controlador CAN do ESP32 + SN65HVD230 |
+| OBD-II por CAN | **Lê** da ECU o que ela está "vendo" (rpm, TPS, MAP, temperatura, sonda, bateria) | Controlador CAN do ESP32 + SN65HVD230 |
+| Relés | **Liga** o pós-chave (15) da ECU e uma carga auxiliar pela tela | 2 relés 12 V com transistor |
+| Potenciômetros | Controle **físico** de rotação, TPS e MAP, sem precisar da tela | 3 potenciômetros no ADC do ESP32 |
+| OBD-II por linha K | Mesma leitura em carros com ISO 9141-2 ou KWP2000 (muitos nacionais mais antigos), pino 7 do OBD | UART do ESP32 + L9637D |
 
 Com a leitura OBD-II dá para comparar, na própria tela, o valor **simulado** com o valor **lido pela ECU**. Exemplo: simulando 3000 rpm, a ECU deve informar cerca de 3000. Se informar 0, ela não está sincronizando a roda fônica.
 
@@ -36,7 +39,7 @@ Há também um **painel web** opcional: o ESP32 cria uma rede Wi-Fi e você cont
 
 | Parte | Situação |
 |---|---|
-| Firmware (roda fônica, sensores, tela, web, CAN) | ✍️ Escrito, sintaxe verificada, **não compilado** |
+| Firmware (roda fônica, sensores, tela, web, CAN, linha K, relés, potenciômetros) | ✍️ Escrito, sintaxe verificada, **não compilado**. Lógica da linha K testada no PC com uma ECU simulada |
 | Esquema para montar em protoboard (`ESQUEMA.md`) | ✍️ Escrito, **não montado** |
 | PCB (`pcb/`) | ✍️ Desenhada no KiCad, DRC sem erros, **não fabricada** |
 | Teste com ECU real | ❌ Ainda não feito |
@@ -49,7 +52,8 @@ Há também um **painel web** opcional: o ESP32 cria uma rede Wi-Fi e você cont
  2.8" ILI9341   │         ESP32            │──► TPS / MAP (DAC) ──► LM324 x1,5 ──► ECU
                 │   (DevKit V1, 30 pinos)  │──► Temp (PWM+RC) ───► LM324 x1,5 ──► ECU
  Celular ◄─Wi-Fi│                          │──► Sonda (PWM+RC) ──► LM324 buffer ──► ECU
-                │                          │◄─► CAN ◄─► SN65HVD230 ◄─────────────► ECU (OBD-II)
+                │                          │◄─► CAN ◄─► SN65HVD230 ◄─────────────► ECU (OBD-II, pinos 6/14)
+                │                          │◄─► UART ◄─► L9637D ◄────────────────► ECU (linha K, pino 7)
                 └──────────────────────────┘
                      ▲
           Fonte 12 V ┴─► 5 V para o ESP32, 12 V para o LM324 e para a ECU
@@ -69,7 +73,10 @@ ecu-simulador/
 │   ├── config.h       ← pinos e curvas dos sensores (o arquivo que você mais vai editar)
 │   ├── main.cpp       ← geração da roda fônica e das saídas analógicas
 │   ├── ui.h           ← telas e botões touch
+│   ├── obd.h          ← escolhe CAN ou linha K para a leitura OBD-II
+│   ├── obd_common.h   ← tabela de PIDs comum
 │   ├── can_obd.h      ← leitura OBD-II pela rede CAN
+│   ├── kline_obd.h    ← leitura OBD-II pela linha K (ISO 9141-2 / KWP2000)
 │   └── web_page.h     ← painel web
 ├── pcb/               ← placa em KiCad, gerbers, lista de material (ver pcb/README.md)
 ├── LICENSE            ← licença MIT (código)
@@ -80,7 +87,7 @@ ecu-simulador/
 
 - ESP32 DevKit V1 (ESP32-WROOM-32). Precisa ser o ESP32 "clássico": S2, S3 e C3 não têm os DACs usados.
 - Tela 2.8" SPI ILI9341 320x240 com touch XPT2046.
-- LM324, 2 transistores BC337, transceptor CAN SN65HVD230, resistores, capacitores e zeners.
+- LM324, 4 transistores BC337, transceptor CAN SN65HVD230, transceptor de linha K L9637D, 2 relés 12 V, 3 potenciômetros de 10 kΩ, resistores, capacitores, diodos e zeners.
 - Fonte de bancada 12 V, de preferência **com limite de corrente**.
 
 A lista completa está no [ESQUEMA.md](ESQUEMA.md) (protoboard) e em [`pcb/out/BOM_completa.csv`](pcb/out/BOM_completa.csv) (placa).
@@ -125,7 +132,7 @@ Como o projeto ainda não foi compilado por ninguém, **é possível que apareç
 
 1. Consulte o **diagrama elétrico da sua ECU** para saber qual pino é cada sensor.
 2. Ligue o GND do simulador no GND da ECU **antes** dos sinais.
-3. Comece com rotação baixa (800 a 1000 rpm) e veja na aba **CAN** se a ECU informa a rotação.
+3. Comece com rotação baixa (800 a 1000 rpm) e veja na aba **OBD** se a ECU informa a rotação. Escolha **CAN** ou **LINHA K** conforme a ECU (na dúvida, teste os dois; na linha K comece em AUTO).
 
 O [USO.md](USO.md) explica cada tela e botão em detalhe.
 
@@ -136,7 +143,7 @@ O [USO.md](USO.md) explica cada tela e botão em detalhe.
 - **Nunca ligue +12 V em uma saída de sinal** do simulador nem em uma entrada de sensor da ECU. Confira duas vezes antes de energizar.
 - **Não ligue o simulador na referência de 5 V da ECU.** O simulador só injeta o sinal.
 - **ESD:** ECUs são sensíveis a eletricidade estática. Toque em algo aterrado antes de manusear.
-- **Uso em bancada.** Não ligue o simulador em um carro em funcionamento. A parte CAN só lê dados, mas qualquer equipamento na rede do veículo pode causar falhas se estiver mal ligado.
+- **Uso em bancada.** Não ligue o simulador em um carro em funcionamento. A parte OBD (CAN e linha K) só lê dados, mas qualquer equipamento na rede do veículo pode causar falhas se estiver mal ligado.
 - Este é um projeto educacional e **sem garantia** (veja as licenças). Você é responsável pelo que montar e ligar.
 
 ## Glossário rápido
@@ -152,6 +159,7 @@ O [USO.md](USO.md) explica cada tela e botão em detalhe.
 | **NTC** | Sensor de temperatura cuja resistência cai quando esquenta |
 | **Sonda lambda** | Mede o oxigênio no escapamento: cerca de 0,8 V é rico e 0,15 V é pobre |
 | **CAN** | Rede de comunicação entre módulos do carro (fios CAN-H e CAN-L) |
+| **Linha K** | Fio único de diagnóstico (pino 7 do OBD) usado pelos protocolos ISO 9141-2 e KWP2000, comum em carros mais antigos |
 | **OBD-II / PID** | Padrão de diagnóstico. Cada dado (rpm, temperatura…) tem um código chamado PID |
 | **DAC** | Conversor que gera uma tensão analógica a partir de um número |
 | **PWM** | Sinal liga/desliga rápido que, filtrado, vira uma tensão média |
@@ -165,6 +173,7 @@ O [USO.md](USO.md) explica cada tela e botão em detalhe.
 | Toque no lugar errado | Aba AJUSTES > **CALIBRAR TOQUE** |
 | ECU não sincroniza a rotação | Teste **INV CKP**, troque 60-2/36-1, confira o pull-up (jumper JP1 na placa) |
 | CAN "sem resposta" | CAN-H/CAN-L invertidos, terminação de 120 Ω, velocidade 500/250 kbps, pós-chave da ECU ligado |
+| Linha K "sem resposta" | Fio no pino 7, jumper JP4 (pull-up 510 Ω) fechado, 12 V no L9637D, pós-chave ligado, testar outro protocolo |
 | Tensão medida diferente da mostrada | Ajuste os valores `GAIN_*` em `src/config.h` (explicado no USO.md) |
 
 ## Próximos passos
@@ -173,7 +182,8 @@ O [USO.md](USO.md) explica cada tela e botão em detalhe.
 - [ ] Montar em protoboard e medir todas as saídas
 - [ ] Testar com uma ECU real (60-2 e 36-1)
 - [ ] Fabricar e montar a PCB
-- [ ] Ler códigos de falha (DTC) e VIN pela CAN (ISO-TP)
+- [ ] Ler códigos de falha (DTC) e VIN pela CAN (ISO-TP) e pela linha K
+- [ ] Testar a linha K com ECUs nacionais reais (ISO 9141-2 e KWP2000)
 - [ ] Mais padrões de roda fônica e perfis salvos
 - [ ] Opção de sinal de rotação para sensor indutivo (VR)
 
